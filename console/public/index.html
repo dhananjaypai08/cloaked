@@ -15,6 +15,7 @@
       <a href="#cloaking">Cloaking</a>
       <a href="#see">See it</a>
       <a href="#how">How it works</a>
+      <a href="#architecture">Full picture</a>
       <a href="#board">Threat list</a>
       <a href="#check">Check a link</a>
       <a href="/privacy.html">Privacy</a>
@@ -127,6 +128,49 @@
   </div>
 </section>
 
+<section id="architecture" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <div class="sectionhead">
+      <h2>The full picture</h2>
+      <p class="sub">You open a link, your device judges it with Gemini Nano using rules already synced from
+        the cloud, and a dangerous page is blocked before you can submit. Only the address is reported. A
+        server checks the same link itself, confirms cloaking, and that spreads to every device. The cloud
+        also pulls public phishing feeds daily and ships them as rules, so each device keeps working offline.</p>
+    </div>
+    <div class="card" style="padding:24px;overflow-x:auto">
+      <pre class="mermaid">
+flowchart TB
+    subgraph device["On your device - works offline"]
+        direction TB
+        U["You open a link"]
+        LOCK["The extension spots a login form<br/>and locks the fields"]
+        NANO["Gemini Nano reads a screenshot and a<br/>page summary and judges it, on device"]
+        RULES["Synced rules<br/>known-bad list, trusted list, weights"]
+        V{"Combine into<br/>a verdict"}
+        BLK["Block before you can submit"]
+        U --> LOCK --> NANO --> V
+        RULES --> V
+        V --> BLK
+    end
+    subgraph cloud["In the cloud - Firebase"]
+        direction TB
+        SRV["A server fetches the same link itself<br/>Gemini + URL context"]
+        CMP["Compare your browser's reading<br/>with what the scanner is shown"]
+        LIST[("Shared threat list")]
+        FEEDS["Public phishing feeds<br/>pulled every day"]
+        PACK["Rules pack"]
+        SRV --> CMP --> LIST
+        FEEDS --> PACK
+        LIST --> PACK
+    end
+    BLK -. "report the address only" .-> SRV
+    PACK == "sync rules for offline use" ==> RULES
+    LIST == "every device blocks it" ==> device
+      </pre>
+    </div>
+  </div>
+</section>
+
 <section id="board" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
   <div class="wrap">
     <div class="rowhead"><h2>Threat list</h2><span class="pill" id="board-state">Connecting</span></div>
@@ -194,6 +238,10 @@
   <span>Cloaked · Apache-2.0</span>
   <span><a href="https://github.com/dhananjaypai08/cloaked">GitHub</a> · <a href="/privacy.html">Privacy</a></span>
 </footer>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", flowchart: { curve: "basis" } });
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

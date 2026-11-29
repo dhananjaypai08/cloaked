@@ -21,20 +21,6 @@ comes back. Modern phishing pages exploit that. The server checks who is
 asking, using the IP address, the browser fingerprint, a one-time link token or
 a CAPTCHA, and decides what to send.
 
-```mermaid
-flowchart LR
-    V["You<br/>(real browser)"] -->|"GET the link"| P["Phishing server<br/>checks who is asking"]
-    S["Security scanner"] -->|"GET the same link"| P
-    P -->|"fake sign-in form"| V
-    P -->|"unrelated harmless page"| S
-    S -.->|"looks safe,<br/>nothing reported"| B["Blocklist<br/>stays empty"]
-
-    style P fill:#FEF3F2,stroke:#B42318,color:#101828
-    style V fill:#EEF2FF,stroke:#3E63DD,color:#101828
-    style S fill:#F2F4F7,stroke:#98A2B3,color:#101828
-    style B fill:#FFFFFF,stroke:#D0D5DD,color:#667085,stroke-dasharray: 4 4
-```
-
 The same web address answers differently depending on who asks. These two
 screenshots are the **same URL** on our own test page: a real person is shown a
 sign-in form for an invented cloud provider, while a scanner is shown a dull,
@@ -61,24 +47,51 @@ same address on its own. If the two disagree, the site is hiding something, and
 every other browser is protected.
 
 ```mermaid
-sequenceDiagram
-    participant P as Phishing page
-    participant E as Your browser (extension)
-    participant N as Gemini Nano (on device)
-    participant A as Server check (cloud)
-    participant O as Everyone else
+flowchart TB
+    subgraph device["On your device - works offline"]
+        direction TB
+        U["You open a link"]
+        LOCK["The extension spots a login form<br/>and locks the fields"]
+        NANO["Gemini Nano reads a screenshot and a<br/>page summary and judges it, on device"]
+        RULES["Synced rules<br/>known-bad list, trusted list, weights"]
+        V{"Combine into<br/>a verdict"}
+        BLK["Block before you can submit"]
+        U --> LOCK --> NANO --> V
+        RULES --> V
+        V --> BLK
+    end
 
-    P->>E: asks for a password
-    E->>E: lock the fields
-    E->>N: judge this page
-    N-->>E: on-device verdict, with reasons
-    E->>A: report the address (only if you allow it)
-    A->>P: fetch the same address itself
-    P-->>A: harmless page
-    A->>A: mismatch, confirm it
-    A-->>O: add to the shared list
-    O->>O: blocked before the page loads
+    subgraph cloud["In the cloud - Firebase"]
+        direction TB
+        SRV["A server fetches the same link itself<br/>Gemini + URL context"]
+        CMP["Compare your browser's reading<br/>with what the scanner is shown"]
+        LIST[("Shared threat list")]
+        FEEDS["Public phishing feeds<br/>pulled every day"]
+        PACK["Rules pack"]
+        SRV --> CMP --> LIST
+        FEEDS --> PACK
+        LIST --> PACK
+    end
+
+    BLK -. "report the address only" .-> SRV
+    PACK == "sync rules for offline use" ==> RULES
+    LIST == "every device blocks it" ==> device
+
+    style device fill:#F2F7F2,stroke:#067647
+    style cloud fill:#EEF2FF,stroke:#3E63DD
+    style NANO fill:#ECFDF3,stroke:#067647,color:#101828
+    style BLK fill:#FEF3F2,stroke:#B42318,color:#101828
+    style SRV fill:#FFFFFF,stroke:#3E63DD,color:#101828
 ```
+
+Walk it through: you open a link, the extension locks the login fields, Gemini
+Nano judges the page on your device using rules already synced from the cloud,
+and a dangerous page is blocked before you can submit. Only the address is then
+reported. A server fetches the same link itself and compares what it is shown
+with what your browser was shown; a confirmed cloaking site joins the shared
+list, which every device syncs and blocks. Separately, the cloud pulls public
+phishing feeds every day and ships them as rules, so each device keeps working
+offline.
 
 1. **The fields lock first,** the moment a page asks for a password, a code, a
    recovery phrase or a card number, before anything is scored. The damage is
