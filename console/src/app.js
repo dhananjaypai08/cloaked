@@ -170,48 +170,64 @@ onSnapshot(
 
 // ------------------------------------------------------------ link pre-check
 
+const SCANVIEW = "https://us-central1-cloaked-98efd.cloudfunctions.net/scanview";
+
 $("check-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const url = $("check-url").value.trim();
   if (!url) return;
 
   $("check-btn").disabled = true;
-  $("check-btn").textContent = "Checking…";
-  $("check-result").replaceChildren(el("p", "fine", "Asking the cloud observer what it is served…"));
+  $("check-btn").textContent = "Checking";
+  $("check-result").replaceChildren(el("p", "fine", "Fetching the address the way a scanner would…"));
 
   try {
-    const result = await crawlerModel.generateContent(crawlerPrompt(url));
-    const perception = parsePerception(result.response.text());
+    const res = await fetch(`${SCANVIEW}?url=${encodeURIComponent(url)}`);
+    const data = await res.json();
+    if (!data.ok) {
+      const card = el("div", "card result");
+      card.append(el("h3", null, "Could not check that address"), el("p", "fine", data.error || "Unknown error."));
+      $("check-result").replaceChildren(card);
+      return;
+    }
 
+    const s = data.scanner || {};
     const card = el("div", "card result");
-    if (!perception) {
-      card.append(el("h3", null, "No clear answer"),
-        el("p", "fine", "The cloud observer could not retrieve or classify that URL. That is inconclusive, not a clean bill of health."));
+
+    const verdict = el("div", "verdict");
+    if (s.has_sign_in) {
+      verdict.className = "verdict warn";
+      verdict.append(el("b", null, "A scanner is shown a sign-in form here."),
+        el("span", null, "That is normal for a real login page. Cloaking is when a scanner is shown something harmless but you are shown the form."));
     } else {
-      const asks = (perception.solicitation || []).filter((s) => s !== "none");
-      card.append(el("h3", null, asks.length
-        ? `An automated visitor is asked for: ${asks.join(", ")}`
-        : "An automated visitor is not asked for anything sensitive"));
+      verdict.className = "verdict ok";
+      verdict.append(el("b", null, "A scanner is shown a page with no sign-in form."),
+        el("span", null, "If your own browser is shown a sign-in form at this same address, the site is cloaking. The extension checks your side on your device."));
+    }
+    card.append(verdict);
 
-      const dl = el("dl", "kv");
-      const add = (k, v) => { dl.append(el("dt", null, k), el("dd", null, v || "-")); };
-      add("Claimed identity", perception.claimed_entity);
-      add("Pretext", perception.pretext);
-      add("Deception cues", (perception.deception_cues || []).join(", "));
-      add("Risk", perception.risk);
-      add("Rationale", perception.rationale);
-      card.append(dl);
+    const dl = el("dl", "kv");
+    const add = (k, v) => { dl.append(el("dt", null, k), el("dd", null, v || "-")); };
+    add("Address", data.host);
+    add("Page title", s.title);
+    add("Status", s.status ? `HTTP ${s.status}` : "-");
+    add("Sign-in form", s.has_sign_in ? "yes" : "no");
+    card.append(dl);
 
-      card.append(el("p", "fine",
-        "This is one of two views. A site is only flagged when this differs from what your own browser is shown, which the extension checks on your device."));
+    // The actual page the scanner received, rendered safely (no scripts).
+    if (s.html) {
+      card.append(el("div", "k", "What the scanner was served"));
+      const frame = document.createElement("iframe");
+      frame.className = "scanframe";
+      frame.setAttribute("sandbox", "");
+      frame.setAttribute("title", "What the scanner was served");
+      frame.srcdoc = s.html;
+      card.append(frame);
     }
     $("check-result").replaceChildren(card);
   } catch (err) {
     const card = el("div", "card result");
-    card.append(
-      el("h3", null, "Check failed"),
-      el("p", "fine", String(err?.message || err))
-    );
+    card.append(el("h3", null, "Check failed"), el("p", "fine", String(err?.message || err)));
     $("check-result").replaceChildren(card);
   } finally {
     $("check-btn").disabled = false;
