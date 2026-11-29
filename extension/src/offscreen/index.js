@@ -25,7 +25,7 @@ const MAX_IMAGE_EDGE = 768; // keeps the screenshot well inside the 9,216-token 
 
 let state = {
   ready: false, error: null, fatal: false, model: null, crawlerModel: null,
-  brandModel: null, crawlerFallback: null, db: null, auth: null, rc: null,
+  brandModel: null, crawlerFallback: null, deviceModel: null, db: null, auth: null, rc: null,
 };
 
 function init() {
@@ -85,6 +85,18 @@ function init() {
           responseSchema: PERCEPTION_JSON_SCHEMA,
           temperature: 0,
         },
+      },
+    });
+
+    // Full page content goes ONLY to this one. It cannot fall back to the cloud.
+    state.deviceModel = getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_ON_DEVICE,
+      onDeviceParams: {
+        createOptions: {
+          expectedInputs: [{ type: "text", languages: ["en"] }, { type: "image" }],
+          expectedOutputs: [{ type: "text", languages: ["en"] }],
+        },
+        promptOptions: { responseConstraint: PERCEPTION_JSON_SCHEMA },
       },
     });
 
@@ -163,29 +175,60 @@ async function toImagePart(dataUrl) {
   return { type: "inlineData", inlineData: { data: base64, mimeType: "image/jpeg" } };
 }
 
+/**
+ * What the cloud fallback is allowed to see: the shape of the page, never its
+ * content. Field types, where forms post, redirects and script counts stay;
+ * the visible text and the title go.
+ */
+function redactDigest(digest) {
+  const { visible_text, title, ...rest } = digest || {};
+  return { ...rest, redacted: true };
+}
+
+/**
+ * Hybrid inference, routed explicitly.
+ *
+ *   Gemini Nano available  -> ONLY_ON_DEVICE with the screenshot and full text.
+ *                             ONLY, so the SDK can never quietly fall back and
+ *                             ship the screenshot to the cloud.
+ *   Nano missing or failed -> PREFER_ON_DEVICE with a redacted summary and no
+ *                             image, which the SDK serves from the cloud.
+ *
+ * Leaving this to PREFER_ON_DEVICE alone would have sent the screenshot and
+ * the page text to the cloud on every machine without Nano.
+ */
 async function perceive({ digest, screenshot }) {
   const s = init();
   if (!s.ready) return { ok: false, error: s.error || "engine not ready" };
 
-  const parts = [perceptionPrompt(digest)];
-  if (screenshot) {
-    try { parts.push(await toImagePart(screenshot)); }
-    catch (e) { console.debug("[cloaked] screenshot dropped:", e?.message); }
-  }
-
   const started = performance.now();
-  try {
-    const result = await s.model.generateContent(parts);
+  const finish = (result, inputMode) => {
     const response = result.response;
-    const perception = parsePerception(response.text());
     return {
       ok: true,
-      perception,
-      // The SDK reports which side served the response. This is what the popup
-      // shows, and what proves hybrid inference is really doing both.
+      perception: parsePerception(response.text()),
+      // Reported by the SDK itself, not inferred by us.
       inferenceSource: response.inferenceSource || null,
+      inputMode,
       latencyMs: Math.round(performance.now() - started),
     };
+  };
+
+  if ((await deviceAvailability()) === "available") {
+    const parts = [perceptionPrompt(digest)];
+    if (screenshot) {
+      try { parts.push(await toImagePart(screenshot)); }
+      catch (e) { console.debug("[cloaked] screenshot dropped:", e?.message); }
+    }
+    try {
+      return finish(await s.deviceModel.generateContent(parts), "full");
+    } catch (err) {
+      console.debug("[cloaked] on-device inference failed, using a redacted summary:", err?.message);
+    }
+  }
+
+  try {
+    return finish(await s.model.generateContent(perceptionPrompt(redactDigest(digest))), "redacted");
   } catch (err) {
     return { ok: false, error: err?.message || String(err), latencyMs: Math.round(performance.now() - started) };
   }

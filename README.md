@@ -138,18 +138,52 @@ flowchart TB
     style FN fill:#FEF3F2,stroke:#B42318,color:#101828
 ```
 
-**Where each model runs, and why**
+## Hybrid inference
 
-| Task | Runs on | Mode | Reason |
+Every model call goes through Firebase AI Logic. Where it runs is decided by
+what the model has to see, not by what is convenient.
+
+```mermaid
+flowchart TB
+    P["A page asks for a password"] --> Q{"Is Gemini Nano<br/>available?"}
+    Q -->|"yes"| D["On device<br/>ONLY_ON_DEVICE<br/>screenshot and page text"]
+    Q -->|"no, or it failed"| C["Cloud fallback<br/>PREFER_ON_DEVICE<br/>summary of the form only"]
+    D --> V["Verdict, with the SDK's own<br/>report of where it ran"]
+    C --> V
+    U["An address to check"] --> X["Cloud only<br/>ONLY_IN_CLOUD<br/>URL context, Search grounding"]
+
+    style D fill:#ECFDF3,stroke:#067647,color:#101828
+    style C fill:#EEF2FF,stroke:#3E63DD,color:#101828
+    style X fill:#EEF2FF,stroke:#3E63DD,color:#101828
+    style Q fill:#FFFFFF,stroke:#D0D5DD,color:#101828
+```
+
+| Task | Runs on | Mode | What the model sees |
 |---|---|---|---|
-| Judge the page you are on | your device | `PREFER_ON_DEVICE` | the screenshot must not leave your computer |
-| Describe what a URL serves | cloud | `ONLY_IN_CLOUD` with URL context | needs a view that is not yours |
-| Find a brand's real domains | cloud | `ONLY_IN_CLOUD` with Search grounding | a model's memory of domains goes stale |
+| Judge the page you are on | your device | `ONLY_ON_DEVICE` | screenshot and page text, which never leave the computer |
+| Fallback when Nano is missing | cloud | `PREFER_ON_DEVICE` | field types, form targets and redirects only; no page text, no screenshot |
+| Describe what an address serves | cloud | `ONLY_IN_CLOUD`, URL context | the address only |
+| Find a brand's real websites | cloud | `ONLY_IN_CLOUD`, Search grounding | the brand name the page claims |
 
-All three go through Firebase AI Logic in
-[`extension/src/offscreen/index.js`](extension/src/offscreen/index.js). The
-engine lives in an offscreen document because a Manifest V3 service worker has
-no DOM and Chrome's Prompt API does not run in workers.
+The full page goes only to an `ONLY_ON_DEVICE` model, so the SDK can never
+quietly fall back and send the screenshot to the cloud. When Nano is missing,
+a separate `PREFER_ON_DEVICE` call receives a redacted summary instead. The
+popup shows which path ran, using the SDK's `inferenceSource`.
+
+All of it lives in [`extension/src/offscreen/index.js`](extension/src/offscreen/index.js).
+The engine runs in an offscreen document because a Manifest V3 service worker
+has no DOM and Chrome's Prompt API does not run in workers. The cloud side
+uses the Agent Platform provider, which bills through Cloud Billing.
+
+## Threat list
+
+Every browser syncs a list of sites to block before they load:
+
+- **15,000 known phishing sites** from public feeds (Phishing.Database and
+  OpenPhish), rebuilt daily into `pack.json` on Firebase Hosting.
+- **Sites Cloaked confirmed itself**, written to Firestore by the adjudicator.
+  When a page asks for credentials, the extension also looks up that one site
+  directly, so a fresh confirmation reaches other browsers in seconds.
 
 **What we found about the cloud check.** Gemini's URL context tool does not
 always fetch a page live. Against our test page it answered from its index and

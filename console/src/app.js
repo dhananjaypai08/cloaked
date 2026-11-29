@@ -109,18 +109,23 @@ function ago(ts) {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-function renderStats(rows) {
-  const counts = rows.reduce((a, r) => {
-    a[r.class] = (a[r.class] || 0) + 1;
-    return a;
-  }, {});
-  const cloakedCount = rows.filter((r) => /no credential form|served a page with no/.test(r.evidence || "")).length;
+// The synced pack: public phishing feeds the extension blocks at navigation.
+let pack = null;
+fetch("/pack.json", { cache: "no-cache" })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((p) => { pack = p; renderStats(lastRows); })
+  .catch(() => {});
+let lastRows = [];
 
+function renderStats(rows) {
+  lastRows = rows;
+  const cloaking = rows.filter((r) => r.class === "cloaked-suspect").length;
+  const built = pack?.built_at ? ago(pack.built_at) : "loading";
   const stats = [
-    [rows.length, "Sites listed"],
-    [cloakedCount, "Hidden from scanners"],
-    [counts.adjudicated || 0, "Impersonating a brand"],
-    [counts["cloaked-suspect"] || 0, "Showing scanners a different page"],
+    [pack ? pack.denylist.length.toLocaleString() : "loading", "Known phishing sites, from public feeds"],
+    [rows.length, "Confirmed by Cloaked"],
+    [cloaking, "Caught hiding from scanners"],
+    [built, "List last updated"],
   ];
   $("stats").replaceChildren(
     ...stats.map(([n, label]) => {
@@ -134,7 +139,7 @@ function renderStats(rows) {
 function renderRows(rows) {
   const tbody = $("threat-rows");
   if (!rows.length) {
-    tbody.replaceChildren(emptyRow("No sites confirmed yet. They appear here as soon as the server confirms a report."));
+    tbody.replaceChildren(emptyRow("None yet. A site appears here a few seconds after the server confirms a report."));
     return;
   }
   tbody.replaceChildren(

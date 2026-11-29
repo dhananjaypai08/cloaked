@@ -75,11 +75,11 @@ if (!verdict) {
 // Where the inference ran. This is the SDK's own report, not a guess.
 const meta = $("meta");
 if (verdict?.inferenceSource === "ON_DEVICE") {
-  meta.append(chip("device", "on-device", "Gemini Nano ran on this machine. The page never left your device."));
+  meta.append(chip("device", "On device", "Gemini Nano ran on this computer. The page never left it."));
 } else if (verdict?.inferenceSource === "IN_CLOUD") {
-  meta.append(chip("cloud", "cloud", "Analysed by Gemini in the cloud."));
+  meta.append(chip("cloud", "Cloud, summary only", "Gemini Nano was not available, so Gemini in the cloud saw a summary with no page text and no screenshot."));
 } else if (verdict) {
-  meta.append(chip("off", "heuristics only", "The model did not answer; deterministic signals decided."));
+  meta.append(chip("off", "Rules only", "The model did not answer, so the rule checks decided on their own."));
 }
 
 if (verdict?.latencyMs != null) meta.append(plain(`${verdict.latencyMs} ms`));
@@ -125,3 +125,20 @@ async function renderReport() {
   el.append(plain(`${last.host}: ${last.why}`));
 }
 renderReport();
+
+// A site the user trusted is skipped entirely, which is easy to forget during
+// testing. Say so, and allow undoing it.
+if (host && policy.userTrusted.includes(host)) {
+  $("tier").textContent = "Trusted by you";
+  $("dot").className = "dot ok";
+  const undo = document.createElement("button");
+  undo.className = "ghost";
+  undo.textContent = "Stop trusting this site";
+  undo.style.marginTop = "8px";
+  undo.addEventListener("click", async () => {
+    await setPolicy({ userTrusted: policy.userTrusted.filter((h) => h !== host) });
+    undo.textContent = "Done. Reload the page.";
+    undo.disabled = true;
+  });
+  $("meta").append(undo);
+}

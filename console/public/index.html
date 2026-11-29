@@ -12,8 +12,10 @@
   <div class="wrap navrow">
     <a class="brand" href="#top"><img src="mark.svg" alt=""><span>Cloaked</span></a>
     <nav>
+      <a href="#cloaking">Cloaking</a>
       <a href="#how">How it works</a>
-      <a href="#board">Confirmed sites</a>
+      <a href="#hybrid">Hybrid AI</a>
+      <a href="#board">Threat list</a>
       <a href="#check">Check a link</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
@@ -36,73 +38,107 @@
   </div>
 </section>
 
-<section id="how">
+<section id="cloaking">
+  <div class="wrap split">
+    <div>
+      <h2>How cloaking attacks work</h2>
+      <p class="sub">A phishing server does not show everyone the same page. Before it answers, it
+        checks who is asking. Security scanners get a harmless page, so the site never
+        gets blocklisted. Real people get the fake sign-in form.</p>
+      <div class="card figure" style="margin-top:24px;padding:20px">
+        <svg class="fig" viewBox="0 0 440 210" role="img" aria-label="A phishing server sends a harmless page to a scanner and a fake sign-in form to a person">
+          <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#98A2B3"/></marker></defs>
+          <rect x="8" y="22" width="120" height="44" rx="8" fill="#F2F4F7" stroke="#D0D5DD"/>
+          <text x="68" y="49" class="t mid" style="font-size:13px;font-weight:500">Scanner</text>
+          <rect x="8" y="144" width="120" height="44" rx="8" fill="#EEF2FF" stroke="#C7D2FE"/>
+          <text x="68" y="171" class="t mid" style="font-size:13px;font-weight:500">You</text>
+          <rect x="166" y="72" width="108" height="66" rx="10" fill="#FEF3F2" stroke="#FECDCA"/>
+          <text x="220" y="100" class="t mid" style="font-size:13px;font-weight:600">Phishing</text>
+          <text x="220" y="118" class="t mid" style="font-size:13px;font-weight:600">server</text>
+          <path d="M128 44L166 92" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#a1)" fill="none"/>
+          <path d="M128 166L166 118" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#a1)" fill="none"/>
+          <path d="M274 92L312 50" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#a1)" fill="none"/>
+          <path d="M274 118L312 160" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#a1)" fill="none"/>
+          <rect x="314" y="28" width="118" height="40" rx="8" fill="#fff" stroke="#E4E7EC"/>
+          <text x="373" y="53" class="t mid" style="font-size:12.5px;fill:#475467">Harmless page</text>
+          <rect x="314" y="142" width="118" height="40" rx="8" fill="#fff" stroke="#FECDCA"/>
+          <text x="373" y="167" class="t mid" style="font-size:12.5px;fill:#B42318;font-weight:500">Fake sign-in</text>
+        </svg>
+      </div>
+    </div>
+    <div class="techlist">
+      <div class="tech"><div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2 2.2 2 11.8 0 14M10 3c-2 2.2-2 11.8 0 14"/></svg></div>
+        <div><h3>Network filtering</h3><p>Requests from data centres and known scanner networks get the harmless page.</p></div></div>
+      <div class="tech"><div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="11" rx="2"/><path d="M7 8l2 2-2 2M11 12h2"/></svg></div>
+        <div><h3>Browser checks</h3><p>Headless browsers and automation give themselves away in the headers they send.</p></div></div>
+      <div class="tech"><div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12l4-4M7 9.5L5.5 11a2.5 2.5 0 0 0 3.5 3.5L10.5 13M13 10.5L14.5 9A2.5 2.5 0 0 0 11 5.5L9.5 7"/></svg></div>
+        <div><h3>One-time links</h3><p>The link in the email works once. When a scanner follows it later, there is nothing there.</p></div></div>
+      <div class="tech"><div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/><path d="M7 10.2l2 2 4-4.4"/></svg></div>
+        <div><h3>Human checks</h3><p>A CAPTCHA in front of the form stops scanners from ever reaching it. Microsoft counted over 100 million of these attacks in a year.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="how" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
   <div class="wrap">
     <div class="sectionhead">
-      <h2>How it works</h2>
-      <p class="sub">Two independent views of the same address. When they disagree, the site is hiding something.</p>
+      <h2>How Cloaked catches it</h2>
+      <p class="sub">The one place a phishing page cannot hide is the browser it is trying to fool.
+        Cloaked looks from there, then has a server check the same address on its own.</p>
     </div>
+    <ol class="flow">
+      <li><div class="n">1</div><h3>Fields lock</h3><p>A page asks for a password, so the fields lock before you type.</p><span class="where">Your browser</span></li>
+      <li><div class="n">2</div><h3>Checked on device</h3><p>Gemini Nano and rule checks judge the page and explain why.</p><span class="where">Your browser</span></li>
+      <li><div class="n">3</div><h3>Reported</h3><p>If you allow it, the site address is sent. Never the page itself.</p><span class="where">Your browser</span></li>
+      <li class="server"><div class="n">4</div><h3>Checked independently</h3><p>A server fetches the same address and gets a harmless page.</p><span class="where">Server</span></li>
+      <li class="done"><div class="n">5</div><h3>Everyone protected</h3><p>The mismatch confirms it. The site is blocked for every user.</p><span class="where">All browsers</span></li>
+    </ol>
+  </div>
+</section>
 
-    <div class="grid3">
-      <div class="card pad step">
-        <div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg></div>
-        <div class="stepnum">Step 1</div>
-        <h3>The form locks</h3>
-        <p>When a page asks for a password, a code or a card number, those fields lock before you can type.</p>
+<section id="hybrid">
+  <div class="wrap">
+    <div class="sectionhead">
+      <h2>Hybrid AI: on device first, cloud when needed</h2>
+      <p class="sub">Every model call goes through Firebase AI Logic. Where it runs depends on what
+        the model has to see.</p>
+    </div>
+    <div class="hybrid">
+      <div class="card side">
+        <div class="tagline"><span class="chip dev">On device</span></div>
+        <h3>Gemini Nano, inside Chrome</h3>
+        <ul>
+          <li><b>Judges the page you are on</b><span>Reads a screenshot and the page text. Nothing leaves your computer.</span><code>ONLY_ON_DEVICE</code></li>
+          <li><b>Works offline</b><span>No network needed once the model is downloaded.</span></li>
+        </ul>
       </div>
-      <div class="card pad step">
-        <div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="10" rx="2"/><path d="M7 17h6M10 14v3"/></svg></div>
-        <div class="stepnum">Step 2</div>
-        <h3>Checked on your device</h3>
-        <p>Gemini Nano reviews the page locally and explains what it found. The page never leaves your computer.</p>
-      </div>
-      <div class="card pad step">
-        <div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l6 2.5v4.2c0 3.6-2.5 6.3-6 7.3-3.5-1-6-3.7-6-7.3V5.5L10 3z"/><path d="M7.5 10l1.8 1.8L12.8 8"/></svg></div>
-        <div class="stepnum">Step 3</div>
-        <h3>Confirmed and shared</h3>
-        <p>A server fetches the same address on its own. If it is shown a different page, the site is blocked for everyone.</p>
+      <div class="card side">
+        <div class="tagline"><span class="chip cld">Cloud</span></div>
+        <h3>Gemini, through Firebase AI Logic</h3>
+        <ul>
+          <li><b>Fallback when Nano is missing</b><span>Sees only a summary of the form, never the page text or a screenshot.</span><code>PREFER_ON_DEVICE</code></li>
+          <li><b>Checks what an address shows a scanner</b><span>Given only the address, with the URL context tool.</span><code>ONLY_IN_CLOUD</code></li>
+          <li><b>Finds a brand's real websites</b><span>Grounded in Google Search, so a fake site claiming a brand can be caught.</span><code>ONLY_IN_CLOUD</code></li>
+        </ul>
       </div>
     </div>
-
-    <div class="card figure">
-      <svg class="fig" viewBox="0 0 760 270" role="img" aria-labelledby="figtitle">
-        <title id="figtitle">The same address shows your browser a sign-in form and shows an independent check a harmless page. The mismatch flags the site.</title>
-        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#98A2B3"/></marker></defs>
-        <rect x="290" y="14" width="180" height="40" rx="8" fill="#F2F4F7" stroke="#D0D5DD"/>
-        <text x="380" y="39" class="t mid" style="font-size:14px;font-weight:500">The same address</text>
-        <path d="M330 54L200 92" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
-        <path d="M430 54L560 92" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
-        <rect x="50" y="96" width="290" height="80" rx="10" fill="#fff" stroke="#E4E7EC"/>
-        <text x="72" y="124" class="t lbl">ON YOUR DEVICE</text>
-        <text x="72" y="148" class="t h">Your browser and Gemini Nano</text>
-        <text x="72" y="166" class="t s">sees what you are shown</text>
-        <rect x="420" y="96" width="290" height="80" rx="10" fill="#fff" stroke="#E4E7EC"/>
-        <text x="442" y="124" class="t lbl">INDEPENDENT CHECK</text>
-        <text x="442" y="148" class="t h">A server fetches the address</text>
-        <text x="442" y="166" class="t s">sees what scanners are shown</text>
-        <path d="M195 176L195 196" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
-        <path d="M565 176L565 196" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
-        <rect x="120" y="200" width="150" height="32" rx="16" fill="#FEF3F2" stroke="#FECDCA"/>
-        <text x="195" y="221" class="t mid pill" style="fill:#B42318">Sign-in form</text>
-        <rect x="490" y="200" width="150" height="32" rx="16" fill="#F2F4F7" stroke="#E4E7EC"/>
-        <text x="565" y="221" class="t mid pill" style="fill:#475467">Harmless page</text>
-        <path d="M270 216L490 216" stroke="#3E63DD" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>
-        <rect x="320" y="203" width="120" height="26" rx="13" fill="#EEF2FF" stroke="#C7D2FE"/>
-        <text x="380" y="221" class="t mid" style="font-size:12.5px;font-weight:600;fill:#3E63DD">Mismatch</text>
-      </svg>
+    <div class="card route">
+      <span class="q">Is Gemini Nano available?</span>
+      <span class="arrow">Yes</span><span class="chip dev">Full page judged on device</span>
+      <span class="arrow">No</span><span class="chip cld">Summary only, judged in the cloud</span>
     </div>
-    <p class="caption">Neither view is enough alone. The scanner never sees the fake form, and your browser cannot know what anyone else is shown. The mismatch between them is the evidence.</p>
   </div>
 </section>
 
 <section id="board" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
   <div class="wrap">
-    <div class="rowhead"><h2>Confirmed sites</h2><span class="pill" id="board-state">Connecting</span></div>
-    <p class="sub">Added only after the server confirms a report with its own check. A report from a browser is never trusted on its own.</p>
+    <div class="rowhead"><h2>Threat list</h2><span class="pill" id="board-state">Connecting</span></div>
+    <p class="sub">Every browser syncs this list and blocks these sites before they load. It combines public
+      phishing feeds with sites Cloaked confirmed itself. A report from a browser is never trusted on its own.</p>
     <div class="stats" id="stats"></div>
     <div class="card tablewrap">
       <table id="threats">
-        <thead><tr><th>Site</th><th>Status</th><th>Evidence</th><th>Seen</th></tr></thead>
+        <thead><tr><th>Site confirmed by Cloaked</th><th>Status</th><th>Evidence</th><th>Seen</th></tr></thead>
         <tbody id="threat-rows"><tr><td colspan="4" class="empty">Loading</td></tr></tbody>
       </table>
     </div>

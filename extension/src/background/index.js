@@ -37,6 +37,7 @@ async function recallVerdict(tabId) {
 // One second-vantage run per host per session. The cloud call is the expensive
 // part and the answer does not change between tabs.
 const vantageRuns = new Map();
+const reportedHosts = new Map();
 
 // ---------------------------------------------------------------- offscreen
 
@@ -148,6 +149,7 @@ async function analyse(payload, sender) {
   // evidence rather than running as a parallel heuristic path.
   let perception = null;
   let inferenceSource = null;
+  let inputMode = null;
   let latencyMs = null;
 
   if (payload.solicitations.length) {
@@ -160,6 +162,7 @@ async function analyse(payload, sender) {
     if (res?.ok) {
       perception = res.perception;
       inferenceSource = res.inferenceSource;
+      inputMode = res.inputMode;
       latencyMs = res.latencyMs;
     } else if (res?.error) {
       console.debug("[cloaked] perception unavailable:", res.error);
@@ -176,6 +179,7 @@ async function analyse(payload, sender) {
     host,
     perception,
     inferenceSource,
+    inputMode,
     latencyMs,
     packVersion: policy.packVersion,
   };
@@ -332,23 +336,53 @@ async function secondVantage({ url, host, verdict }, sender) {
   const tabId = sender?.tab?.id;
   const policy = await getPolicy();
 
-  if (policy.killSwitch) return { ok: false, error: "kill switch" };
-  if (policy.userTrusted.includes(host)) return { ok: false, error: "host trusted by user" };
-  if (isPrivateHost(host)) return { ok: false, error: "private host" };
+  // Every path out of here records what happened, so the popup can say why a
+  // page was or was not reported instead of leaving an empty board unexplained.
+  const note = (ok, why) =>
+    chrome.storage.session.set({ "report.last": { ok, host, at: Date.now(), why } }).catch(() => {});
 
+  if (policy.killSwitch) { await note(false, "the kill switch is on"); return { ok: false, error: "kill switch" }; }
+  if (policy.userTrusted.includes(host)) { await note(false, "you marked this site as trusted"); return { ok: false, error: "trusted" }; }
+  if (isPrivateHost(host)) { await note(false, "private address, never reported"); return { ok: false, error: "private" }; }
+
+  // REPORT FIRST. The server never trusts the browser's cloud view, so there
+  // is no reason to make the report wait for it, and waiting cost up to 25
+  // seconds before anything reached the server.
+  if (!policy.telemetryEnabled) {
+    await note(false, "reporting is off");
+  } else if (!reportedHosts.has(host)) {
+    reportedHosts.set(host, Date.now());
+    setTimeout(() => reportedHosts.delete(host), 10 * 60 * 1000);
+    const report = await askOffscreen("REPORT_SIGHTING", {
+      sighting: {
+        host,
+        // The PATH is sent, the query string and fragment are not. The server
+        // has to fetch the page it is checking, and the query is where a
+        // targeted link carries the victim's email address.
+        path: safePath(url),
+        path_hash: await hashPath(url),
+        signals: (verdict.fired || []).map((f) => f.id),
+        local_score: verdict.score,
+        tier: verdict.tier,
+        device_view: verdict.perception || null,
+        claimed_entity: verdict.perception?.claimed_entity || null,
+        official_domains: [],
+        inference_source: verdict.inferenceSource || null,
+        pack_version: policy.packVersion,
+        vantage: { country: null, device_class: "desktop", arrival_type: "unknown" },
+      },
+    }, 15000).catch((e) => ({ ok: false, error: e?.message }));
+    await note(Boolean(report?.ok), report?.ok ? "sent to the server for checking" : (report?.error || "no response"));
+  } else {
+    await note(true, "already sent in the last 10 minutes");
+  }
+
+  // Then the browser's own cloud view, for the comparison shown on this page.
   const cached = vantageRuns.get(host);
   if (cached) return cached;
 
-  // Strip the query string before it leaves the device. It carries the
-  // victim's address in targeted kits, and the path alone is enough for the
-  // crawler to be served the same content.
   let probeUrl = url;
-  try {
-    const u = new URL(url);
-    u.search = "";
-    u.hash = "";
-    probeUrl = u.toString();
-  } catch { /* keep as-is */ }
+  try { const u = new URL(url); u.search = ""; u.hash = ""; probeUrl = u.toString(); } catch { /* keep */ }
 
   const [cloud, brand] = await Promise.all([
     askOffscreen("CRAWLER_VIEW", { url: probeUrl }, 25000).catch((e) => ({ ok: false, error: e?.message })),
@@ -379,56 +413,14 @@ async function secondVantage({ url, host, verdict }, sender) {
       host,
       perception: verdict.perception,
       inferenceSource: verdict.inferenceSource,
+      inputMode: verdict.inputMode,
       latencyMs: verdict.latencyMs,
       vantage: comparison,
     };
-
     if (tabId != null) {
       await rememberVerdict(tabId, { ...updated, url, at: Date.now() });
       updateBadge(tabId, updated.tier);
     }
-  }
-
-  if (!policy.telemetryEnabled) {
-    await chrome.storage.session.set({ "report.last": { ok: false, host, at: Date.now(), why: "reporting is off" } }).catch(() => {});
-  }
-
-  if (policy.telemetryEnabled) {
-    const report = await askOffscreen("REPORT_SIGHTING", {
-      sighting: {
-        host,
-        // The PATH is sent, the query string and fragment are not.
-        //
-        // The adjudicator has to fetch the page it is adjudicating. A hash
-        // cannot be fetched, and probing the host root would adjudicate a
-        // different page: for most phishing URLs, a page that does not exist
-        // or a harmless landing page, which would read as cloaking.
-        //
-        // The trade-off is bounded: a sighting is only ever emitted for a page
-        // that already reached interlock, and the query string: where a
-        // targeted kit carries the victim's address: never leaves the device.
-        path: safePath(url),
-        path_hash: await hashPath(url),
-        signals: (verdict.fired || []).map((f) => f.id),
-        local_score: verdict.score,
-        tier: (updated || verdict).tier,
-        device_view: verdict.perception || null,
-        cloud_view: cloud?.ok ? cloud.perception : null,
-        cloud_retrieval: cloud?.retrieved || null,
-        claimed_entity: verdict.perception?.claimed_entity || null,
-        official_domains: brand?.domains || [],
-        vantage_signals: comparison.signals,
-        inference_source: verdict.inferenceSource || null,
-        pack_version: policy.packVersion,
-        vantage: { country: null, device_class: "desktop", arrival_type: "unknown" },
-      },
-    }, 15000).catch((e) => ({ ok: false, error: e?.message }));
-
-    // Kept so the popup can say whether the report actually landed. A failed
-    // write was previously invisible, and the only symptom was an empty board.
-    await chrome.storage.session.set({
-      "report.last": { ok: Boolean(report?.ok), host, at: Date.now(), why: report?.ok ? "sent" : (report?.error || "no response") },
-    }).catch(() => {});
   }
 
   const result = { ok: true, verdict: updated, comparison };
