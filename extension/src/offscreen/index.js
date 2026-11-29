@@ -25,7 +25,7 @@ const MAX_IMAGE_EDGE = 768; // keeps the screenshot well inside the 9,216-token 
 
 let state = {
   ready: false, error: null, fatal: false, model: null, crawlerModel: null,
-  brandModel: null, db: null, auth: null, rc: null,
+  brandModel: null, crawlerFallback: null, db: null, auth: null, rc: null,
 };
 
 function init() {
@@ -106,6 +106,16 @@ function init() {
       inCloudParams: {
         model: "gemini-3.8-flash",
         tools: [{ urlContext: {} }, { googleSearch: {} }],
+        generationConfig: { temperature: 0 },
+      },
+    });
+
+    // Used when Search grounding is refused, which it can be on the free tier.
+    state.crawlerFallback = getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: {
+        model: "gemini-3.8-flash",
+        tools: [{ urlContext: {} }],
         generationConfig: { temperature: 0 },
       },
     });
@@ -289,7 +299,19 @@ async function crawlerView({ url }) {
 
   const started = performance.now();
   try {
-    const result = await s.crawlerModel.generateContent(crawlerPrompt(url));
+    let result;
+    try {
+      result = await s.crawlerModel.generateContent(crawlerPrompt(url));
+    } catch (err) {
+      // Search grounding has its own quota, and on the free tier it can be
+      // refused while the URL context tool itself still works. Falling back to
+      // urlContext alone keeps the second vantage alive; the cost is that the
+      // fetch may be served from an index cache rather than live, which the
+      // retrieval status below still reports honestly.
+      if (!s.crawlerFallback) throw err;
+      console.debug("[cloaked] search grounding unavailable, retrying with urlContext alone");
+      result = await s.crawlerFallback.generateContent(crawlerPrompt(url));
+    }
     const response = result.response;
     const perception = parsePerception(response.text());
 

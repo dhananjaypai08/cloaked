@@ -101,7 +101,10 @@ another device's enforcement path without server-side corroboration.**
 
 ## Running without a billing account
 
-Cloud Functions require Firebase's paid plan. Everything that makes this
+The hackathon does not require a paid plan — its rules say "All required
+tools, including Firebase AI Logic and Gemini Nano 4, can be used at no cost
+through the free tier" and "no purchase is required". Cloud Functions are not
+among the Firebase products it names, and they require Firebase's paid plan. Everything that makes this
 project what it is does not: on-device inference, the cloud observer through
 AI Logic, Firestore, Auth, Remote Config, App Check, Hosting and the threat
 pack all run on the free tier.
