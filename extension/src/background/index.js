@@ -119,6 +119,18 @@ async function analyse(payload, sender) {
     return { ...verdict, host };
   }
 
+  // Has the server already confirmed this site? Checked on demand so a
+  // confirmation reaches this browser in seconds, not at the next sync.
+  if (payload.solicitations.length) {
+    const known = await askOffscreen("THREAT_FOR_HOST", { host }, 1500).catch(() => null);
+    const threat = known?.ok ? known.threat : null;
+    if (threat) {
+      const id = threat.tier >= 3 ? "F_DENYLIST_HIT" : "G_CLOAKED";
+      if (!payload.signalIds.includes(id)) payload.signalIds = [...payload.signalIds, id];
+      if (threat.tier >= 3) fusionPolicy.denylistHit = true;
+    }
+  }
+
   // Score deterministically first. This is the floor, and it is what the
   // interlock decision can rely on even if the model never answers.
   const floorVerdict = fuse({

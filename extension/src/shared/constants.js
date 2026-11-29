@@ -83,7 +83,7 @@ export const SIGNALS = {
   F_IOC_ENDPOINT:       { family: "F", weight: 5,   label: "Sends data to an endpoint seen in other phishing pages" },
 
   // G: vantage differential, written by the server after corroboration
-  G_CLOAKED:            { family: "G", weight: 6,   label: "A scanner at the same address is served a different page" },
+  G_CLOAKED:            { family: "G", weight: 6,   label: "Confirmed by the server: scanners are shown a different page at this address" },
   G_IMPERSONATION:      { family: "G", weight: 6,   label: "Claimed brand's real domain is not this one" },
 };
 

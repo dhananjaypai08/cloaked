@@ -12,7 +12,7 @@ import { initializeApp } from "firebase/app";
 import { CustomProvider, initializeAppCheck } from "firebase/app-check";
 import { getAI, getGenerativeModel, AgentPlatformBackend, InferenceMode } from "firebase/ai";
 import { getAuth, signInAnonymously } from "firebase/auth/web-extension";
-import { addDoc, collection, getDocs, getFirestore, limit, orderBy, query, serverTimestamp, where } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, serverTimestamp, where } from "firebase/firestore";
 import { fetchAndActivate, getRemoteConfig, getValue } from "firebase/remote-config";
 
 import { deviceAvailability } from "../shared/engine.js";
@@ -264,6 +264,29 @@ async function fetchConfig() {
   }
 }
 
+/**
+ * The server's verdict on one site, read on demand.
+ *
+ * The periodic sync runs every 30 minutes, so without this a site confirmed a
+ * minute ago would reach other browsers half an hour later. One document read
+ * by id, only when a page is already asking for credentials.
+ */
+async function threatForHost({ host }) {
+  const s = init();
+  if (!s.ready) return { ok: false, error: s.error };
+  try {
+    if (!s.auth.currentUser) await signInAnonymously(s.auth);
+    const snap = await getDoc(doc(s.db, "threats", host));
+    if (!snap.exists()) return { ok: true, threat: null };
+    const v = snap.data();
+    const expires = v.expires_at?.toDate?.()?.getTime?.() ?? null;
+    if (expires && expires < Date.now()) return { ok: true, threat: null };
+    return { ok: true, threat: { class: v.class, tier: v.tier, evidence: v.evidence || "" } };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
 /** Pull threats the adjudicator has written since the last sync. */
 async function syncThreats({ since }) {
   const s = init();
@@ -363,6 +386,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       return true;
     case "SYNC_THREATS":
       syncThreats(msg.payload)
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+      return true;
+    case "THREAT_FOR_HOST":
+      threatForHost(msg.payload)
         .then(sendResponse)
         .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;

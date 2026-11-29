@@ -1,274 +1,231 @@
 <div align="center">
 
-<img src="console/public/mark.svg" width="72" alt="">
+<img src="console/public/mark.svg" width="64" alt="">
 
 # Cloaked
 
 **Catches phishing pages that show scanners a harmless page and show you the real one.**
 
-<sub>On-device Gemini Nano · cloud Gemini with URL context · Firebase AI Logic</sub>
+[Download the extension](https://github.com/dhananjaypai08/cloaked/releases/latest) · [Live console](https://cloaked-98efd.web.app) · [Demo](DEMO.md)
 
 </div>
 
 ---
 
-## The dependency nobody states
+## The problem
 
-Every URL blocklist rests on an unstated assumption: that a scanner can
-reproduce the artifact the victim receives. Reputation systems, crawler fleets,
-sandbox detonation and feed aggregation all inherit it.
-
-Evasive delivery severs it. The kit decides what to return per request: ASN
-and geo filtering, user-agent and automation fingerprinting, referrer and
-single-use token gating, a traffic distribution system in front of the lure, a
-challenge interstitial that automation cannot clear. The scanner is served a
-benign artifact and reports nothing. The target is served the harvester.
+Blocklists work by having a scanner visit a suspicious address and look at what
+comes back. Modern phishing pages exploit that. The server checks who is
+asking, using the IP address, the browser fingerprint, a one-time link token or
+a CAPTCHA, and decides what to send.
 
 ```mermaid
 flowchart LR
-    S["Scanner<br/><small>crawler ASN · headless UA</small>"] -->|"GET /signin"| K["Kit<br/><small>per-request decision</small>"]
-    V["Target<br/><small>residential IP · real browser · valid token</small>"] -->|"GET /signin"| K
-    K -->|"benign artifact"| S
-    K -->|"credential harvester"| V
-    S -.->|"no detection"| B["Blocklist<br/><small>never populated</small>"]
+    S["Security scanner"] -->|"same address"| P["Phishing server"]
+    V["You"] -->|"same address"| P
+    P -->|"harmless page"| S
+    P -->|"fake sign-in form"| V
+    S -.->|"nothing to report"| B["Blocklist stays empty"]
 
-    style K fill:#2b1b1b,stroke:#f87171,color:#fff
-    style B fill:#1b2330,stroke:#8b9aaf,color:#8b9aaf,stroke-dasharray: 4 4
-    style V fill:#132218,stroke:#4ade80,color:#fff
-    style S fill:#1b2330,stroke:#8b9aaf,color:#fff
+    style P fill:#FEF3F2,stroke:#B42318,color:#101828
+    style V fill:#EEF2FF,stroke:#3E63DD,color:#101828
+    style S fill:#F2F4F7,stroke:#98A2B3,color:#101828
+    style B fill:#FFFFFF,stroke:#D0D5DD,color:#667085,stroke-dasharray: 4 4
 ```
 
-This is not a niche technique. Microsoft recorded over 100 million
-CAPTCHA-gated phishing attacks between July 2025 and June 2026: a single
-gating pattern, and one that defeats fetch-and-classify by construction.
+The scanner never sees the fake form, so the page is never listed. Microsoft
+counted over 100 million CAPTCHA-gated phishing attacks between July 2025 and
+June 2026, and that is only one way of hiding.
 
-The consequence is structural rather than incremental: when the artifact is
-withheld from every automated vantage, **the compromised session is the only
-observation point with guaranteed fidelity.** Whatever else the kit lies to, it
-cannot lie to the browser it is trying to harvest.
+## The approach
 
-## Relocating the detection surface
-
-Cloaked instruments that vantage, and then adds a second one deliberately
-chosen to be the vantage the kit is evading.
+The one place a phishing page cannot hide is the browser it is trying to fool.
+Cloaked looks from there, and then compares that view with an independent
+check of the same address. If the two disagree, the site is hiding something.
 
 ```mermaid
 flowchart TB
-    U["Same URL"] --> N["Gemini Nano<br/>in the victim session"]
-    U --> C["Gemini + URL context<br/>from outside"]
-    N -->|"credential solicitation"| X{"Field-by-field<br/>comparison"}
-    C -->|"no solicitation"| X
-    X -->|"divergence"| R["Evasion confirmed"]
+    A["The same address"] --> D["Your browser<br/>Gemini Nano, on device"]
+    A --> S["Independent server check"]
+    D -->|"sign-in form"| C{"Compare"}
+    S -->|"harmless page"| C
+    C -->|"mismatch"| X["Site flagged and blocked for everyone"]
 
-    style N fill:#132218,stroke:#4ade80,color:#fff
-    style C fill:#0e1f2b,stroke:#7dd3fc,color:#fff
-    style R fill:#2b1b1b,stroke:#f87171,color:#fff
-    style X fill:#1b2330,stroke:#8b9aaf,color:#fff
+    style D fill:#EEF2FF,stroke:#3E63DD,color:#101828
+    style S fill:#F2F4F7,stroke:#98A2B3,color:#101828
+    style C fill:#FFFFFF,stroke:#D0D5DD,color:#101828
+    style X fill:#FEF3F2,stroke:#B42318,color:#101828
 ```
 
-Both observers fill the **same schema**, so the comparison is structural rather
-than textual. Detection stops being a property of the artifact and becomes a
-property of the *discrepancy*: which is precisely the thing the kit's evasion
-produces, and cannot suppress without abandoning the evasion.
+Neither view is enough alone. The scanner cannot see what you are shown, and
+your browser cannot see what anyone else is shown.
 
-| | observes | blind to |
-|---|---|---|
-| **In-session** (Gemini Nano, on-device) | the artifact as rendered for this target | what other vantages receive |
-| **Out-of-band** (Gemini, URL context) | what an automated client receives | the rendered victim artifact |
-
-Running in-session inference on-device is not a latency optimisation. Judging
-the artifact means capturing whatever the user is looking at; that capture must
-not leave the host. On-device is what makes the vantage usable at all.
-
-A second test runs alongside, independent of evasion: if the artifact asserts a
-brand identity, does the serving host belong to that brand? That catches
-harvesters that never cloak.
-
-## Architecture
-
-Two inference sites, chosen by what the data is rather than by what is
-convenient.
-
-```mermaid
-flowchart TB
-    subgraph host["Your machine: nothing here leaves it"]
-        CS["Content script<br/><small>trigger · interlock · UI</small>"]
-        SW["Service worker<br/><small>reputation · fusion · sync</small>"]
-        OD["Offscreen document<br/><small>Firebase AI Logic</small>"]
-        NANO["Gemini Nano<br/><small>screenshot + DOM digest</small>"]
-        CS <-->|"signals"| SW
-        SW <-->|"digest + capture"| OD
-        OD <--> NANO
-    end
-
-    subgraph cloud["Out-of-band"]
-        GEM["Gemini + URL context<br/><small>sees only a URL</small>"]
-        SEARCH["Search grounding<br/><small>brand → real domains</small>"]
-    end
-
-    subgraph shared["Shared, server-authored"]
-        ADJ["Adjudicator<br/><small>own fetch + RDAP</small>"]
-        FS[("threats")]
-        PACK["pack.json<br/><small>allow + deny + weights</small>"]
-    end
-
-    OD -.->|"URL only"| GEM
-    OD -.->|"brand name only"| SEARCH
-    SW -.->|"minimised sighting"| ADJ
-    ADJ --> FS
-    FS -->|"sync"| SW
-    PACK -->|"sync"| SW
-
-    style host fill:#0d160f,stroke:#2f6a45
-    style cloud fill:#0b1620,stroke:#2b5a72
-    style shared fill:#14181f,stroke:#37485e
-    style NANO fill:#132218,stroke:#4ade80,color:#fff
-    style GEM fill:#0e1f2b,stroke:#7dd3fc,color:#fff
-```
-
-The boundary is the point. The artifact: screenshot, DOM, anything typed -
-never crosses it. What crosses is a URL the adversary already published and a
-brand name the page itself asserted.
-
-### Why the engine is in an offscreen document
-
-A Manifest V3 service worker has no DOM, and Chrome's Prompt API is explicitly
-unavailable in workers. The offscreen document is the only extension context
-that can hold a warm model session. It cannot be focused, which is also why the
-Nano download is triggered from the onboarding page instead: user activation
-does not survive being forwarded through `chrome.runtime`.
-
-### Degradation
-
-| Condition | Behaviour |
-|---|---|
-| No on-device model | cloud fallback with a redacted digest, or deterministic signals alone |
-| No network | local verdict stands; sighting queued; no out-of-band view |
-| Cloud quota exhausted | in-session detection unaffected; divergence test unavailable |
-| Search grounding refused | retries with URL context alone; retrieval status still reported |
-| Any error or timeout | interlock releases: a missed detection, never a blocked page |
-
-## Runtime path
+## What happens on a phishing page
 
 ```mermaid
 sequenceDiagram
-    participant P as Page
-    participant C as Content script
+    participant P as Phishing page
+    participant E as Extension
     participant N as Gemini Nano
-    participant G as Cloud Gemini
+    participant F as Firestore
     participant A as Adjudicator
+    participant O as Other browsers
 
-    P->>C: password field appears
-    C->>C: 🔒 fields lock (before any scoring)
-    C->>N: screenshot + DOM digest
-    N-->>C: {solicitation, pretext, deception cues}
-    C->>C: fuse with deterministic signals → tier
-    Note over C: you see the verdict and why
-    C->>G: same URL, from outside
-    G-->>C: what a scanner is served
-    C->>A: minimised sighting
-    A->>A: own fetch + RDAP, then decide
-    A-->>P: host added to the shared list
+    P->>E: asks for a password
+    E->>E: lock the fields
+    E->>N: screenshot and page summary
+    N-->>E: what it asks for, how it pressures you
+    E->>E: combine with rule checks, show the verdict
+    E->>F: report: site, path, which checks fired
+    F->>A: new report
+    A->>P: fetch the same address itself
+    P-->>A: harmless page
+    A->>F: confirmed, add to the list
+    F-->>O: list syncs
+    O->>O: blocked before the page loads
 ```
 
-Interlock engages on the **trigger**, not on the verdict. The loss event in
-credential phishing is submission, not navigation, so the window that matters
-is between the solicitation appearing and the user acting on it: and that
-window has to be held before anything is scored.
+1. **The fields lock first.** As soon as a page asks for a password, a one-time
+   code, a recovery phrase or a card number, those fields lock. This happens
+   before anything is scored, because the damage is done when you submit, not
+   when the page loads.
+2. **Gemini Nano judges the page on your device.** It reads a screenshot and a
+   summary of the page and reports what is being asked for and how. The page
+   never leaves your machine.
+3. **Rule checks set a floor.** Signals such as a form posting to another site,
+   credentials sent to a chat-bot API, or your email pre-filled from the link
+   are scored without any model. The model can raise the score but never lower
+   it, so text written to fool the model cannot talk its way out.
+4. **A server confirms it.** If you turn reporting on, the site and path are
+   sent. A Cloud Function fetches the same address itself and checks the
+   domain's age. A report is never trusted on its own.
+5. **Everyone else is protected.** Confirmed sites sync to every browser and are
+   blocked before the page loads, even offline.
 
-## Enforcement tiers
+## Architecture
 
-| Tier | When | What you see |
-|---|---|---|
-| **T0 Allow** | allowlisted host, or no sensitive solicitation | nothing |
-| **T1 Caution** | weak signals only | inline banner, dismissible |
-| **T2 Interlock** | strong local evidence, uncorroborated | solicitation fields held, reasons enumerated |
-| **T3 Block** | denylist hit, or score above threshold | navigation intercepted pre-render |
+```mermaid
+flowchart TB
+    subgraph device["Your computer: page content never leaves"]
+        CS["Content script<br/>detects forms, locks fields"]
+        SW["Service worker<br/>scoring, blocking, sync"]
+        OD["Offscreen document<br/>Firebase AI Logic"]
+        NANO["Gemini Nano"]
+        CS <--> SW
+        SW <--> OD
+        OD <--> NANO
+    end
 
-Fails open by construction. Any error, timeout or absent model releases the
-interlock: the failure mode is a missed detection, never a blocked page.
+    subgraph firebase["Firebase"]
+        AIL["AI Logic<br/>Gemini in the cloud"]
+        FS[("Firestore<br/>reports, confirmed sites")]
+        FN["Cloud Function<br/>adjudicator"]
+        RC["Remote Config<br/>kill switch, thresholds"]
+        HOST["Hosting<br/>console, site lists"]
+    end
 
-## Adversarial properties
+    OD -.->|"address only"| AIL
+    SW -.->|"report"| FS
+    FS --> FN
+    FN -->|"confirmed site"| FS
+    FS -->|"sync"| SW
+    RC --> SW
+    HOST -->|"site lists"| SW
 
-**Monotonic fusion.** Artifact content reaches the model, so the adversary has
-a write primitive into the classifier's input: indirect prompt injection is
-in scope by default. Deterministic signals set a floor and the
-model's output can only raise the score: never lower it. The attempt is itself
-a signal. Asserted against hostile model outputs in
-[`test/fusion.test.mjs`](test/fusion.test.mjs).
+    style device fill:#F8F9FC,stroke:#C7D2FE
+    style firebase fill:#FFFFFF,stroke:#D0D5DD
+    style NANO fill:#EEF2FF,stroke:#3E63DD,color:#101828
+    style FN fill:#FEF3F2,stroke:#B42318,color:#101828
+```
 
-**No client-supplied claim reaches another device's enforcement path.** A
-shared blocklist is itself a denial-of-service surface; a sighting only
-*triggers* adjudication. The adjudicator runs where no client can reach it, does its own
-fetch and its own RDAP lookup, and ignores what the reporting device claimed.
+**Where each model runs, and why**
 
-| Attack | What stops it |
-|---|---|
-| Forged sighting | sightings only trigger; clients can't write to `threats` |
-| Forged cloud verdict | adjudicator gathers its own evidence |
-| Flagging a real site | allowlist veto, platform exclusion, domain-age guard, short TTL |
-| Prompt injection | monotonic fusion, schema-constrained output |
-| SSRF via adjudicator | private hosts refused before *and after* every redirect |
-
-## Inference placement
-
-Placement follows data sensitivity, not convenience.
-
-| Step | Executes | Mode | Why there |
+| Task | Runs on | Mode | Reason |
 |---|---|---|---|
-| Artifact perception | on-device | `PREFER_ON_DEVICE` | the capture must not leave the host |
-| Out-of-band retrieval | cloud | `ONLY_IN_CLOUD` | needs a vantage that is not the victim's |
-| Brand domain resolution | cloud, Search grounded | `ONLY_IN_CLOUD` | model memory of domains goes stale and mis-blocks |
+| Judge the page you are on | your device | `PREFER_ON_DEVICE` | the screenshot must not leave your computer |
+| Describe what a URL serves | cloud | `ONLY_IN_CLOUD` with URL context | needs a view that is not yours |
+| Find a brand's real domains | cloud | `ONLY_IN_CLOUD` with Search grounding | a model's memory of domains goes stale |
 
-All through Firebase AI Logic, in
+All three go through Firebase AI Logic in
 [`extension/src/offscreen/index.js`](extension/src/offscreen/index.js). The
 engine lives in an offscreen document because a Manifest V3 service worker has
-no DOM and Chrome's Prompt API is unavailable in workers.
+no DOM and Chrome's Prompt API does not run in workers.
 
-Also used: **App Check**, **Firestore**, **Remote Config**, **Authentication**.
+**What we found about the cloud check.** Gemini's URL context tool does not
+always fetch a page live. Against our test page it answered from its index and
+never made a request, which we confirmed from the server's request log. So the
+check that decides whether a site is blocked is the adjudicator's own fetch,
+and a failed cloud read is treated as no evidence rather than as safe.
 
-## Run it
+**Firebase products used:** AI Logic, App Check, Firestore, Authentication,
+Remote Config, Cloud Functions and Hosting.
+
+## Safety properties
+
+| Risk | How it is handled |
+|---|---|
+| A page tries to talk the model out of a verdict | the model can only raise the score, and its output is restricted to a fixed schema |
+| Someone submits fake reports to block a real site | reports only trigger a check; only the server writes to the list, and it does its own fetch |
+| One person reports the same site repeatedly | the server counts distinct people, not reports |
+| A real site gets flagged | trusted sites are never checked, platform domains are never listed, older domains need more evidence, entries expire |
+| The adjudicator is used to reach internal servers | private addresses are refused before and after every redirect |
+| Something breaks | the fields unlock; a failure means a missed warning, never a blocked page |
+
+## Install
+
+1. Download the zip from the [latest release](https://github.com/dhananjaypai08/cloaked/releases/latest) and unzip it.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**
+   and choose the folder.
+3. Follow onboarding: grant site access, download the on-device model, and turn
+   on reporting if you want to warn other people.
+
+Then open the test page, which shows scanners a harmless page and browsers a
+fake sign-in form:
+
+```text
+https://cloaked-fixture.cloaked-hybridai.workers.dev/fixture/buildhybridai/?e=you@example.com
+```
+
+Requires desktop Chrome 138 or later.
+
+## Build from source
 
 ```bash
 npm install && npm run build
 ```
 
-Load `dist/` at `chrome://extensions` with Developer mode on.
-
 ```bash
 npm test
 ```
 
-62 unit tests. The detectors also run against real page shapes in a real
-browser, because the trigger depends on layout and a DOM shim returns zeros:
+62 unit tests. The detectors also run against real page layouts in a browser,
+because they depend on whether a field is actually visible:
 
 ```bash
 npm run test:dom
 ```
 
-Setup and deployment: [SETUP.md](SETUP.md) · [DEPLOY.md](DEPLOY.md) ·
-[TESTING.md](TESTING.md). Design and trade-offs: [PLAN.md](PLAN.md).
+Full setup, including Firebase and deployment: [SETUP.md](SETUP.md).
 
-## Layout
+## Project layout
 
+```text
+extension/src/shared/      detection rules, scoring, shared schema
+extension/src/content/     form detection, field lock, on-page warning
+extension/src/background/  scoring, blocking, list sync
+extension/src/offscreen/   Firebase AI Logic, on device and in the cloud
+functions/                 adjudicator and the rules for listing a site
+fixture/worker/            the test page that hides from scanners
+console/                   website: confirmed sites and link check
+test/                      unit tests and browser tests
 ```
-extension/src/shared/     detection core
-            /content/     trigger, interlock, in-page UI
-            /background/  reputation, screenshot, fusion, sync
-            /offscreen/   Firebase AI Logic: both observers
-functions/                adjudicator and broadcast rules
-fixture/worker/           the cloaking test page
-console/                  threat board and link check
-```
 
-## Status
+## Not done yet
 
-Working: interlock, on-device perception, the vantage differential,
-server-side adjudication, threat sync, navigation blocking, console, fixture.
-
-Deferred: kit fingerprinting, a labelled corpus with tuned thresholds,
-multi-region crawler vantages, HTML-attachment analysis, Web Store review.
+Recognising known phishing kits from page structure, a labelled test set for
+tuning thresholds, server checks from several regions, analysing HTML
+attachments opened from disk, and a Chrome Web Store listing.
 
 ## Licence
 
-Apache-2.0.
+Apache-2.0

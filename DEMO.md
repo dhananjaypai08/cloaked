@@ -1,150 +1,138 @@
 # Demo
 
-The product is the extension. Everything below happens in Chrome.
-
-The loop that matters, and it runs today with no Gemini quota: **the browser
-detects, reports what it saw, a server independently fetches the same URL,
-gets something different, and every other browser is blocked before the page
-loads.**
+Three minutes. Everything happens in Chrome, using two profiles: **A** is the
+person who meets the phishing page first, **B** is everyone else.
 
 ```mermaid
 sequenceDiagram
-    participant B1 as Chrome, profile A
-    participant F as Fixture
-    participant FS as Firestore
-    participant A as Adjudicator
-    participant B2 as Chrome, profile B
+    participant A as Browser A
+    participant P as Phishing page
+    participant F as Firestore
+    participant S as Adjudicator
+    participant B as Browser B
 
-    B1->>F: navigate
-    F-->>B1: credential form
-    Note over B1: fields lock, Nano scores it
-    B1->>FS: sighting (host, path, signals)
-    A->>FS: read pending
-    A->>F: its own fetch
-    F-->>A: decoy, no credential form
-    Note over A: divergence confirmed
-    A->>FS: write threat
-    FS-->>B2: sync
-    B2->>F: navigate
-    Note over B2: blocked before any content loads
+    A->>P: opens the link
+    P-->>A: fake sign-in form
+    Note over A: fields lock, Gemini Nano judges it on device
+    A->>F: report
+    F->>S: new report
+    S->>P: fetches the same address itself
+    P-->>S: harmless page
+    S->>F: confirmed
+    B->>P: opens the same link
+    B->>F: is this site confirmed?
+    F-->>B: yes
+    Note over B: blocked, with the server's reason
 ```
 
-The adjudicator is the second vantage here. It fetches the page itself, so
-nothing a browser claims is taken on trust, and it needs no model to do it.
+## Before you record
 
----
+- Two Chrome profiles, **A** and **B**, both with the extension loaded and
+  onboarding finished.
+- In **A**, open the Cloaked popup and tick **Reporting**.
+- The console open in a tab: https://cloaked-98efd.web.app
+- No personal bookmarks, tabs or history on screen.
+- Do one practice run first. It warms up the server, so the timings below
+  hold.
 
-## Before recording
-
-- Two Chrome profiles. Extension loaded in both, onboarding complete in both.
-- Telemetry **on** in profile A (onboarding step 3). Nothing is reported otherwise.
-- Anonymous auth enabled in Firebase, or the sighting cannot be written.
-- Console open in a tab: `https://cloaked-98efd.web.app`
-- Clean profiles: no personal bookmarks, tabs or history.
-
----
-
-## 0:00 to 0:40 - it locks
-
-Open in profile A:
+The test page:
 
 ```text
 https://cloaked-fixture.cloaked-hybridai.workers.dev/fixture/buildhybridai/?e=you@example.com
 ```
 
-Try to type the password. You cannot.
+## 0:00 The problem (20s)
 
-> "This page asks for credentials. The fields lock the moment it asks, before
-> anything is scored, because in credential phishing the loss event is
-> submission, not page load."
+Show the console's diagram.
 
-Read two of the listed reasons aloud. They are the rule engine's own output:
-host on abused infrastructure, address pre-filled from the link.
+> "Some phishing pages show security scanners a harmless page and show real
+> people a fake sign-in form. The scanner never sees the form, so the page
+> never gets blocked."
 
-## 0:40 to 1:15 - it was judged on the device
+## 0:20 Browser A meets the page (35s)
 
-Open the popup. Point at the **on-device** badge and the latency.
+In profile **A**, open the test page. Click the password field and try to type.
 
-> "Gemini Nano classified this locally. That badge is the SDK reporting where
-> inference ran, not a label I wrote. The screenshot never left the machine,
-> which matters, because judging a page means capturing whatever you happen to
-> be looking at."
+> "The moment the page asks for a password, the fields lock. That happens
+> before any scoring, because the damage is done when you submit."
 
-Point at the signals and the score.
+Read two reasons from the warning, for example the site being on free
+hosting that phishing often uses, and the email address pre-filled from the
+link.
 
-> "The model can raise this score. It can never lower it. The page can write
-> text aimed at the model, so the deterministic signals set a floor it cannot
-> argue below."
+## 0:55 Judged on the device (30s)
 
-## 1:15 to 2:00 - the divergence, confirmed by a server
+Click the Cloaked icon.
 
-Switch to the terminal:
+> "Gemini Nano checked this page on my machine. This badge is the SDK telling
+> us where the model ran. The screenshot never left the computer."
 
-```bash
-gh workflow run adjudicate.yml && gh run watch
-```
+Point at the reasons and at **Reporting: reported**.
 
-> "My browser just reported what it saw. The adjudicator now fetches the same
-> URL itself. Nothing my browser claimed is trusted."
+> "Rule checks set a minimum score. The model can raise it but never lower
+> it, so text written to fool the model cannot talk its way out."
 
-When it finishes, show the run log: the probe result and the decision.
+## 1:25 The server confirms it (35s)
 
-> "It was served a page with no credential form. My browser was served one.
-> That divergence is the detection, and the attacker cannot remove it without
-> abandoning the evasion that produces it."
+Switch to the console and scroll to **Confirmed sites**. The site appears
+within about 30 seconds, without refreshing.
 
-Switch to the console. The host is on the board, with the evidence sentence.
+> "My browser reported what it saw. The server then fetched the same address
+> itself, with no help from my browser. It was shown a page that asks for
+> nothing. That mismatch is the proof, and the attacker cannot remove it
+> without giving up the trick that hides them."
 
-## 2:00 to 2:30 - another browser is stopped
+Read the evidence line on the board aloud.
 
-Profile B. Open the same URL.
+## 2:00 Browser B is protected (30s)
 
-> "Different profile, never visited this page. It is stopped before any content
-> loads."
+Switch to profile **B** and open the same link.
 
-Then turn off Wi-Fi and reload.
+> "A different person, who has never seen this page. It is blocked
+> immediately, and the reason says the server confirmed it."
 
-> "Offline too. The list and the model are both local."
+Point at **Confirmed by the server: scanners are shown a different page at
+this address.**
 
-## 2:30 to 2:50 - it does not cry wolf
+## 2:30 It does not cry wolf (20s)
 
-Open a real sign-in page, GitHub or a bank.
+In profile **B**, open a real sign-in page such as github.com/login.
 
-> "And nothing happens here. Allowlisted hosts are never scored, never locked,
-> never reported. One hundred and twenty one of them ship with it."
+> "Nothing happens here. Trusted sites are never checked, never locked and
+> never reported."
 
-Close on the console's privacy panel.
+End on the console's **What leaves your device** section.
 
----
-
-## Features covered
+## Features shown
 
 | Feature | When |
 |---|---|
-| Solicitation detection | 0:00 |
-| Interlock before verdict | 0:00 |
-| Deterministic rule engine, shown | 0:00 |
-| Gemini Nano on-device, Firebase AI Logic | 0:40 |
-| `inferenceSource` as proof | 0:40 |
-| Monotonic fusion, stated | 0:40 |
-| Sighting, minimised | 1:15 |
-| Server-side adjudication, own fetch | 1:15 |
-| The divergence, end to end | 1:15 |
-| Firestore threat sync | 2:00 |
-| Navigation blocking, pre-render | 2:00 |
-| Offline operation | 2:00 |
-| Allowlist veto | 2:30 |
-| Privacy posture | 2:30 |
+| Page that hides from scanners | 0:20 |
+| Field lock before scoring | 0:20 |
+| Rule checks with plain reasons | 0:20 |
+| Gemini Nano on device through Firebase AI Logic | 0:55 |
+| Proof of where the model ran | 0:55 |
+| Model can raise but never lower the score | 0:55 |
+| Report to Firestore, anonymous sign-in | 0:55 |
+| Independent server check in a Cloud Function | 1:25 |
+| Live list in the console | 1:25 |
+| Protection reaching another browser | 2:00 |
+| No warnings on trusted sites | 2:30 |
+| Privacy | 2:30 |
 
-## If the cloud observer is available
+## If something goes wrong on camera
 
-If Gemini quota is working, add the console's **Check a link** at 1:15 and show
-it receiving the decoy. It makes the same point with a model instead of a
-plain fetch. Do not claim it ran if it did not.
+| Problem | Fix |
+|---|---|
+| Popup says "not reported" | Tick Reporting in profile A, reload the test page |
+| Site does not appear on the board | Wait 30 seconds; the first report after a quiet period is slower |
+| Browser B is not blocked | Reload the page in B once the site is on the board |
+| Fields never lock | Site access not granted in that profile; rerun onboarding |
 
 ## Rules
 
-- Under 3:00. Only the first three minutes are evaluated.
-- No real brand, logo or domain on screen.
+- Under 3 minutes. Only the first three minutes are judged.
+- No real brand, logo or domain on screen apart from the sign-in page at the
+  end, which is only there to show nothing happens.
 - English, or English subtitles.
-- Never narrate anything that is not visibly happening.
+- Say only what is visibly happening.

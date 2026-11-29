@@ -13,3 +13,4 @@ functions/lib/
 functions/.env
 test/dom/build/
 cloaked-extension-*.zip
+notes/

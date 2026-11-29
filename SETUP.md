@@ -1,315 +1,152 @@
 # Setup
 
-Everything you must do by hand before the code can run. Roughly 45 minutes.
-Order matters: Part A can run while Part B downloads.
+Everything needed to run Cloaked from source, deploy it, and publish it.
 
----
+## 1. Requirements
 
-## Part A: Gemini Nano on this Mac
+- Desktop Chrome 138 or later
+- Node.js 22 or later
+- A Firebase project on the Blaze plan (Cloud Functions requires it)
+- For on-device analysis: 22 GB free disk, and either more than 4 GB of GPU
+  memory or 16 GB of RAM with 4 CPU cores
 
-Your machine passes every requirement: Apple M5, 24 GB RAM, 390 GB free, macOS 26.5,
-Chrome 158. Chrome needs 22 GB free on the Chrome profile volume, and deletes the
-model again if free space ever drops below 10 GB.
+## 2. Gemini Nano in Chrome
 
-The model is **not** bundled with Chrome. It downloads once, per browser profile, and
-is then shared by every page and extension. It is not installed from
-`chrome://on-device-internals`: that page is only for inspection. The download is
-triggered from JavaScript.
+1. Open `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`, set it
+   to **Enabled**, and relaunch Chrome.
+2. The model downloads when you click **Download model** during the
+   extension's onboarding. It takes a few minutes, once.
+3. To check it, open DevTools on any page and run:
 
-### A1. Enable the multimodal flag
-
-1. Open `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input`.
-2. Set the highlighted entry to **Enabled**.
-3. Click **Relaunch**.
-
-This is the flag Firebase's guide requires for image input. Chrome's own Prompt API
-page no longer mentions it, so it may already be the default in 158: set it anyway,
-it is harmless.
-
-### A2. Trigger the download
-
-The API needs a real user gesture while the model is still missing, and a DevTools
-console command does not reliably count as one. So: click the page first, then run
-the command.
-
-1. Open any ordinary https page: `https://example.com` is fine.
-2. **Click once on the page body.** This is the user gesture.
-3. Open DevTools (`Cmd+Option+I`) → **Console**.
-4. Check the current state:
-
-```
+```js
 await LanguageModel.availability()
 ```
 
-   You will get one of four answers:
+`available` means it is ready. If it is not, open
+`chrome://on-device-internals`, choose **Broker State**, and look for errors.
 
-   | Answer | Meaning | What to do |
-   |---|---|---|
-   | `"available"` | Model is downloaded and ready | Skip to A3 |
-   | `"downloadable"` | Not downloaded yet | Continue to step 5 |
-   | `"downloading"` | Already downloading | Continue to step 5 to watch it |
-   | `"unavailable"` | Device or options unsupported | See A4 |
+## 3. Firebase
 
-5. Click the page body again, then start the download and watch progress:
+In the [Firebase console](https://console.firebase.google.com):
 
-```
-const s = await LanguageModel.create({ monitor(m){ m.addEventListener('downloadprogress', e => console.log(`${(e.loaded*100).toFixed(1)}%`)); } });
-```
-
-6. Wait. Firebase's guide says "several minutes". After it reaches 100% Chrome still
-   has to extract and load the model, so it is not instantly ready.
-
-### A3. Confirm it is ready
-
-Run this in the console. It must print `available`:
-
-```
-await LanguageModel.availability({ expectedInputs: [{type:'text',languages:['en']},{type:'image'}], expectedOutputs: [{type:'text',languages:['en']}] })
-```
-
-Pass the **same** options you will use at prompt time: that is Chrome's explicit
-instruction, and plain `availability()` can say `available` while the image-input
-variant does not.
-
-Then prove it actually answers:
-
-```
-const s = await LanguageModel.create(); await s.prompt('Reply with the single word: ready');
-```
-
-### A4. If something is wrong
-
-Chrome's documented troubleshooting, in order:
-
-1. Restart Chrome.
-2. Open `chrome://on-device-internals`.
-3. Open the **Broker State** tab and check there are no errors.
-4. Back in DevTools, run `await LanguageModel.availability()` again: it should say
-   `available`.
-5. If not, wait a while and repeat.
-
-The **Event Logs** tab on that page shows each prompt the model actually ran,
-starting `Executing model with input context of N tokens:`, and its **Dump** button
-saves the whole log as JSON. That is the only place you can see what Nano really
-received, so it is worth knowing during phase 2.
-
-Known causes of `unavailable`: fewer than 22 GB free, a metered connection (the
-initial download needs an unmetered one), or requesting an input type the model
-cannot do. Audio input requires a GPU; image input does not.
-
-To test the "no model" path later, launch Chrome with an empty profile:
-`open -na "Google Chrome" --args --user-data-dir=/tmp/clean-profile`
-
----
-
-## Part B: Firebase
-
-Project: **`cloaked-98efd`**. Web app **`cloaked-web`** already exists.
-
-> **"Unregistered" is not an error.** On the AI Logic *All apps* page, that word is in
-> the **App Check** column. It means the app has no App Check attestation provider
-> yet, which is step B7. The app itself is registered and AI Logic is on.
-
-Console labels below are current as of 29 Nov 2026. Firebase renamed several
-sections recently: it is **Security > App Check**, not Build.
-
-### B1. Project and AI Logic: DONE
-
-Project created, AI Logic enabled with the Gemini Developer API, `cloaked-web`
-registered. Nothing further here.
-
-Do not create or copy a Gemini API key anywhere. The SDK does not use one, and a key
-in the repo would breach the hackathon's no-secrets rule.
-
-### B2. Get the firebaseConfig
-
-https://console.firebase.google.com/project/cloaked-98efd/settings/general
-
-Scroll to **Your apps**, select **cloaked-web**, choose the **Config** radio button.
-Copy the whole `firebaseConfig` object and paste it into `src/shared/firebase-config.js`
-(I create that file with a stub; replace the stub's contents).
-
-This config is not a secret: it ships in every Firebase web app, and App Check is
-what actually guards access: so it is committed to the repo deliberately.
-
-### B3. Blaze, then spend caps
-
-> **"Billing account ... is not open"** is not the same as "not linked". The
-> account is attached to the project but closed, suspended, or still pending
-> verification: and the Firebase console will happily show it as linked
-> anyway. If you have more than one billing account, the project may be
-> linked to the wrong one. Check which accounts are actually open:
->
-> ```bash
-> gcloud billing accounts list
-> ```
->
-> Look at the `OPEN` column, then link the project to one that says `True`:
->
-> ```bash
-> gcloud billing projects link cloaked-98efd --billing-account=ACCOUNT_ID
-> ```
->
-> ```bash
-> gcloud billing projects describe cloaked-98efd
-> ```
->
-> `billingEnabled: true` is the only confirmation worth trusting.
-
-
-https://console.firebase.google.com/project/cloaked-98efd/overview?purchaseBillingPlan=metered
-
-1. Link a Cloud Billing account (needs a payment method).
-2. Set a **budget alert**. Firebase's own wording: budget alerts "do *not* cap your
-   usage or charges".
-3. Because of that, also set a **spend cap** on **Firebase AI Logic** and **Cloud
-   Functions**. Firebase strongly recommends it for exactly these two, and a spend
-   cap does pause new usage.
-
-Blaze is needed only for Cloud Functions. Everything else we use has a free tier.
-
-### B4. Firestore
-
-https://console.firebase.google.com/project/cloaked-98efd/firestore
-
-1. **Create database**.
-2. Location: **`asia-south1`** (Mumbai). **This cannot be changed afterwards.**
-3. Starting mode: **Production mode**. Test mode leaves the database world-writable.
-4. **Create**.
-
-I write the security rules and deploy them with `firebase deploy --only firestore`.
-
-### B5. Anonymous authentication
-
-https://console.firebase.google.com/project/cloaked-98efd/authentication/providers
-
-**Sign-in method** tab → enable the **Anonymous** provider → **Save**.
-
-If the page shows a **Get started** button first, click that.
-
-### B6. Remote Config
-
-https://console.firebase.google.com/project/cloaked-98efd/config
-
-Create one parameter so the section exists; I add the rest from code.
-
-- Parameter name: `kill_switch`
-- Data type: **Boolean**
-- Default value: **false**
-
-Then **Publish changes**.
-
-### B7. App Check: this is the "Unregistered" you saw
-
-https://console.firebase.google.com/project/cloaked-98efd/appcheck
-
-**B7a. Debug token for the extension** (the hackathon rules explicitly accept this):
-
-1. **Apps** tab → find `cloaked-web` → **⋮** overflow menu → **Manage debug tokens**.
-2. **Add debug token**, name it `local-dev`, let Firebase generate the value.
-3. Save the string into `.env.local` in the repo root as
-   `VITE_APPCHECK_DEBUG_TOKEN=...`. That file is gitignored. Never commit it -
-   Firebase says to delete a leaked token immediately, and the rules forbid secrets
-   in the repo.
-
-**B7b. reCAPTCHA Enterprise key for the hosted console:**
-
-1. https://console.cloud.google.com/security/recaptcha?project=cloaked-98efd: this
-   is the **Fraud Defense** page. Enable the reCAPTCHA Enterprise API if prompted.
-2. **Create key**. Display name `cloaked-console`. Application type **Web**.
-3. Leave **Disable domain verification** OFF.
-4. Domains: add `cloaked-98efd.web.app` and `cloaked-98efd.firebaseapp.com`.
-5. **Do not add `localhost`**: the docs call this out specifically; the debug token
-   is the supported way to work locally.
-6. Do **not** enable **Will you use challenges?** App Check needs a score-based key
-   so users never see a puzzle.
-7. **Create key**, copy the key ID.
-8. Back on the App Check **Apps** tab → `cloaked-web` → **Register** with the
-   **reCAPTCHA Enterprise** provider and that key ID. Leave TTL at 1 hour.
-
-That last step is what clears the "Unregistered" label.
-
-Free quota is 10,000 assessments a month and a token refresh costs one, so a demo
-will not come close.
-
-**B7c. Confirm enforcement:**
-
-**APIs** tab → **Firebase AI Logic** row. If it says **Unenforced**: click the row →
-**Set up** → **Baseline protection** = **Enforced** → **Continue** → **Replay
-protection** = **Disabled** → **Continue** → **Continue**.
-
-Leave replay protection off. It would force limited-use tokens on every call, adding
-latency for no benefit here.
-
-### B8. Command line
+1. **Create a project**, then upgrade it to **Blaze**. If billing reports the
+   account as closed, link an open billing account:
 
 ```bash
-npm install -g firebase-tools
+gcloud billing accounts list
 ```
 
 ```bash
-firebase login
+gcloud billing projects link PROJECT_ID --billing-account=ACCOUNT_ID
+```
+
+2. **AI Services, AI Logic, Get started.** Choose the **Agent Platform**
+   provider. It bills through your Cloud billing account; the Gemini
+   Developer API provider uses separate prepaid credits.
+3. **Add a web app** and copy its config.
+4. **Firestore:** create the database in production mode.
+5. **Authentication:** enable the **Anonymous** provider.
+6. **Remote Config:** add `kill_switch` as a Boolean set to `false`, then
+   publish.
+7. **App Check, Apps, your app, Manage debug tokens:** create a token.
+
+Create `.env.local` in the repository root. It is gitignored.
+
+```text
+FIREBASE_CONFIG={"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}
+VITE_APPCHECK_DEBUG_TOKEN=your-debug-token
+```
+
+## 4. Build and load the extension
+
+```bash
+npm install && npm run build
+```
+
+Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**
+and choose `dist/`. Onboarding opens on its own.
+
+## 5. Deploy
+
+Point the CLIs at your project:
+
+```bash
+npx --yes firebase-tools login
 ```
 
 ```bash
-firebase use cloaked-98efd
+gcloud config set project PROJECT_ID
 ```
 
-### B9. gcloud, for the server function only
-
-Cloud Functions' first deploy fails without this role. Firebase's docs call it "the
-most common reason a first deploy of your function fails".
+Enable the APIs and grant Cloud Build its role. The compute service account
+only exists once billing is on, so do this after step 3.
 
 ```bash
-brew install --cask google-cloud-sdk
+gcloud services enable compute.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com cloudfunctions.googleapis.com run.googleapis.com eventarc.googleapis.com aiplatform.googleapis.com
 ```
 
 ```bash
-gcloud auth login
+gcloud projects add-iam-policy-binding PROJECT_ID --member="serviceAccount:PROJECT_NUMBER-compute@developer.gserviceaccount.com" --role="roles/cloudbuild.builds.builder"
 ```
 
-Point gcloud at the project:
+Install the function's dependencies, then deploy the rules, the adjudicator
+and the console:
 
 ```bash
-gcloud config set project cloaked-98efd
+npm --prefix functions install
 ```
-
-**Enable the APIs first.** The default compute service account is created as a
-side effect of enabling the Compute Engine API: it does not exist in a fresh
-project, so granting it a role beforehand fails with "Service account ... does
-not exist". Billing must already be linked for these to enable at all:
 
 ```bash
-gcloud services enable compute.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com cloudfunctions.googleapis.com run.googleapis.com eventarc.googleapis.com
+npm run pack && npm run console:build && npx --yes firebase-tools deploy --only firestore,functions:adjudicate,hosting:console
 ```
 
-That takes a minute or two. Then grant the Cloud Build role, where the project
-number is **739974386379**:
+The first function deploy on a project can fail while Google sets up
+permissions. Wait a few minutes and run it again.
+
+Deploy the test page to Cloudflare Workers (free, no card needed):
 
 ```bash
-gcloud projects add-iam-policy-binding cloaked-98efd --member="serviceAccount:739974386379-compute@developer.gserviceaccount.com" --role="roles/cloudbuild.builds.builder"
+cd fixture/worker && npx --yes wrangler@4 deploy
 ```
 
-Firebase's docs call a missing Cloud Build role "the most common reason a
-first deploy of your function fails". When it bites, the error usually blames
-an organization policy: read past that, the cause is almost always this.
+## 6. Check it works
 
----
+```bash
+npm run smoke -- --fixture cloaked-fixture.YOUR-SUBDOMAIN.workers.dev
+```
 
-## Checklist
+All checks should pass. The important one says a browser and a scanner are
+served different pages at the same address.
 
-- [ ] A1 flag enabled, Chrome relaunched
-- [ ] A3 prints `available` with image input in the options
-- [x] B1 project created, AI Logic on, Gemini Developer API chosen
-- [ ] B2 `firebaseConfig` pasted into `src/shared/firebase-config.js`
-- [ ] B3 Blaze, budget alert, spend caps on AI Logic and Cloud Functions
-- [ ] B4 Firestore created in `asia-south1`, production mode
-- [ ] B5 anonymous auth enabled
-- [ ] B6 `kill_switch` parameter published
-- [ ] B7 debug token in `.env.local`, reCAPTCHA key registered, AI Logic row Enforced
-- [ ] B8 `firebase use cloaked-98efd` succeeds
-- [ ] B9 IAM binding applied
-- [ ] Employer policy on open-sourcing this confirmed
-- [ ] Registered on Devpost
+```bash
+npm test
+```
 
-**Blocking for code:** B2 only. Everything else can land while I build.
+## 7. Publish
+
+**GitHub release**, which anyone can install with **Load unpacked**:
+
+```bash
+npm run build && (cd dist && zip -qr ../cloaked-extension.zip .)
+```
+
+```bash
+gh release create v0.1.0 cloaked-extension.zip --title "Cloaked v0.1.0"
+```
+
+**Chrome Web Store:** register at the
+[developer dashboard](https://chrome.google.com/webstore/devconsole) (one-time
+US$5 fee), upload the zip, and use `https://YOUR-PROJECT.web.app/privacy.html`
+as the privacy policy. Before a public listing, replace the App Check debug
+token with a production provider, because anyone who unpacks the extension can
+read it.
+
+## Troubleshooting
+
+| What you see | Cause |
+|---|---|
+| Nothing locks on any page | Site access not granted. Rerun onboarding, then reload the tab |
+| Popup says "heuristics only" | Gemini Nano is not downloaded; rule checks still apply |
+| Popup says "not reported" | Reporting is off, or anonymous auth is not enabled |
+| Check a link says 429 | Billing or the AI Logic provider. See step 3 |
+| Function deploy fails on permissions | Wait a few minutes and deploy again |

@@ -24,6 +24,22 @@ const isSharedPlatform = (host) => SHARED_PLATFORMS.some((d) => sameSite(host, d
 
 const asks = (view) => (view?.solicitation || []).filter((s) => s && s !== "none");
 
+// Plain words for the evidence sentence shown on the console.
+const ASKED_FOR = {
+  credential: "a password",
+  otp: "a one-time code",
+  seed_phrase: "a recovery phrase",
+  payment_card: "card details",
+  identity_document: "identity documents",
+  command_paste: "to paste a command",
+  remote_access: "to install remote-access software",
+  wallet_signature: "a wallet signature",
+};
+const describeAsks = (list) => {
+  const words = list.map((k) => ASKED_FOR[k] || k);
+  return words.length <= 1 ? (words[0] || "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+};
+
 /**
  * Decide what, if anything, to broadcast.
  *
@@ -44,7 +60,7 @@ export function decide({ host, sighting, probeResult, ageDays, corroborations })
   if (corroborations >= 3) {
     return {
       broadcast: true, class: "community", tier: 3, ttlDays: 7,
-      why: `${corroborations} independent devices reported this host within 24 hours`,
+      why: `${corroborations} different people reported this site within 24 hours.`,
     };
   }
 
@@ -68,7 +84,7 @@ export function decide({ host, sighting, probeResult, ageDays, corroborations })
   if (impersonates) {
     return {
       broadcast: true, class: "adjudicated", tier: 3, ttlDays: 7,
-      why: `page presents itself as ${claimed}, which uses ${official.join(", ")}`,
+      why: `The page claims to be ${claimed}, whose real sites are ${official.join(", ")}.`,
     };
   }
 
@@ -82,7 +98,7 @@ export function decide({ host, sighting, probeResult, ageDays, corroborations })
     }
     return {
       broadcast: true, class: "cloaked-suspect", tier: 2, ttlDays: 3,
-      why: `your browser was asked for ${deviceAsks.join(", ")}; a direct fetch of the same URL was served a page with no credential form`,
+      why: `A browser was asked for ${describeAsks(deviceAsks)}. The server fetched the same address and got a page that asks for nothing.`,
     };
   }
 
