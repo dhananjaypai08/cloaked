@@ -1,7 +1,7 @@
 // Popup: what Cloaked concluded about this tab, and which model concluded it.
 
 import { TIER, TIER_NAME } from "../shared/constants.js";
-import { getPolicy } from "../shared/policy.js";
+import { getPolicy, setPolicy } from "../shared/policy.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -102,3 +102,26 @@ $("report").addEventListener("click", async () => {
   $("report").textContent = "Thanks: unblocked here";
   $("report").disabled = true;
 });
+
+// Reporting is opt-in, so it has to be visible and changeable where people
+// actually look. It used to live only in onboarding, and when it was off the
+// one symptom was an empty threat board with no explanation.
+$("telemetry").checked = Boolean(policy.telemetryEnabled);
+$("telemetry").addEventListener("change", async (e) => {
+  await setPolicy({ telemetryEnabled: e.target.checked });
+  renderReport();
+});
+
+async function renderReport() {
+  const el = $("report-status");
+  el.replaceChildren();
+  const got = await chrome.storage.session.get("report.last").catch(() => ({}));
+  const last = got["report.last"];
+  if (!last) {
+    el.append(plain($("telemetry").checked ? "No page has been reported yet." : "Off. Nothing leaves this device."));
+    return;
+  }
+  el.append(chip(last.ok ? "device" : "off", last.ok ? "reported" : "not reported"));
+  el.append(plain(`${last.host}: ${last.why}`));
+}
+renderReport();

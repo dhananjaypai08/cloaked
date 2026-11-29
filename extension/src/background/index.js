@@ -377,8 +377,12 @@ async function secondVantage({ url, host, verdict }, sender) {
     }
   }
 
+  if (!policy.telemetryEnabled) {
+    await chrome.storage.session.set({ "report.last": { ok: false, host, at: Date.now(), why: "reporting is off" } }).catch(() => {});
+  }
+
   if (policy.telemetryEnabled) {
-    await askOffscreen("REPORT_SIGHTING", {
+    const report = await askOffscreen("REPORT_SIGHTING", {
       sighting: {
         host,
         // The PATH is sent, the query string and fragment are not.
@@ -406,7 +410,13 @@ async function secondVantage({ url, host, verdict }, sender) {
         pack_version: policy.packVersion,
         vantage: { country: null, device_class: "desktop", arrival_type: "unknown" },
       },
-    }, 15000).catch(() => {});
+    }, 15000).catch((e) => ({ ok: false, error: e?.message }));
+
+    // Kept so the popup can say whether the report actually landed. A failed
+    // write was previously invisible, and the only symptom was an empty board.
+    await chrome.storage.session.set({
+      "report.last": { ok: Boolean(report?.ok), host, at: Date.now(), why: report?.ok ? "sent" : (report?.error || "no response") },
+    }).catch(() => {});
   }
 
   const result = { ok: true, verdict: updated, comparison };

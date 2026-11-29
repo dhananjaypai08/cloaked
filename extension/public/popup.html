@@ -18,6 +18,8 @@
   footer { padding:12px 16px; display:flex; gap:8px }
   footer button { flex:1; font-size:12px; padding:8px 10px }
   .empty { color:var(--muted); font-size:13px }
+  .toggle { display:flex; gap:9px; align-items:flex-start; cursor:pointer; font-size:12.5px; color:#CBD5E1 }
+  .toggle input { margin-top:2px; accent-color:var(--accent); width:15px; height:15px; flex:none }
 </style>
 </head>
 <body>
@@ -32,6 +34,14 @@
 <section>
   <div class="k">Analysis</div>
   <div class="meta" id="meta"></div>
+</section>
+<section>
+  <div class="k">Reporting</div>
+  <label class="toggle">
+    <input type="checkbox" id="telemetry">
+    <span>Share flagged hosts so other people are warned</span>
+  </label>
+  <div class="meta" id="report-status" style="margin-top:8px"></div>
 </section>
 <footer>
   <button class="ghost" id="report">Report false positive</button>
