@@ -225,6 +225,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
 
+    case "SYNC_NOW":
+      denylistCache = null;
+      sync(askOffscreen)
+        .then((r) => sendResponse({ ok: true, ...r }))
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+      return true;
+
     case "GET_TAB_VERDICT":
       recallVerdict(msg.tabId)
         .then(sendResponse)

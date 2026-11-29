@@ -88,9 +88,7 @@ if (verdict?.vantage?.signals?.length) meta.append(chip("cloud", "second vantage
 
 // The empty-state check has to come BEFORE the pack chip, which always
 // appends and so made this branch unreachable.
-if (!meta.childNodes.length) meta.append(plain("No analysis for this page."));
-
-meta.append(plain(`pack ${policy.packVersion}`));
+if (!meta.childNodes.length) meta.append(plain("This page does not ask for anything sensitive, so it was not checked."));
 if (policy.killSwitch) meta.append(chip("off", "kill switch on"));
 
 $("setup").addEventListener("click", () => {
@@ -142,3 +140,29 @@ if (host && policy.userTrusted.includes(host)) {
   });
   $("meta").append(undo);
 }
+
+// The threat list: how many sites, when it last synced, and a way to sync now
+// rather than waiting up to 30 minutes for the next scheduled run.
+function agoText(ms) {
+  if (!ms) return "never";
+  const mins = Math.round((Date.now() - ms) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  return `${Math.round(mins / 60)} h ago`;
+}
+
+async function renderList() {
+  const p = await getPolicy();
+  $("list-status").textContent = `${p.denylist.length.toLocaleString()} sites, synced ${agoText(p.lastSyncAt)}`;
+}
+renderList();
+
+$("sync").addEventListener("click", async () => {
+  $("sync").disabled = true;
+  $("sync").textContent = "Syncing";
+  const r = await chrome.runtime.sendMessage({ type: "SYNC_NOW" }).catch((e) => ({ ok: false, error: e?.message }));
+  $("sync").textContent = r?.ok ? "Synced" : "Failed";
+  await renderList();
+  if (!r?.ok) $("list-status").textContent = `Sync failed: ${r?.error || "no response"}`;
+  setTimeout(() => { $("sync").disabled = false; $("sync").textContent = "Sync now"; }, 1500);
+});

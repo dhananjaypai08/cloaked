@@ -125,6 +125,7 @@ export async function sync(askOffscreen) {
   patch.denylist = deduped.map((e) => e.host);
   patch.denylistDetail = Object.fromEntries(deduped.map((e) => [e.host, e.evidence]));
 
+  patch.lastSyncAt = Date.now();
   await setPolicy(patch);
 
   // updateDynamicRules is atomic: one malformed host in 15,000 rejects the

@@ -148,7 +148,10 @@ export async function handle(request, env = {}) {
   const url = new URL(request.url);
   const token = env.FIXTURE_TOKEN || DEFAULT_TOKEN;
   const automated = automationReasons(request.headers);
-  const served = route(url.pathname, token, automated.length > 0);
+  // ?as=scanner lets a person see, in a normal browser, exactly the page a
+  // scanner is served at this address. Useful side by side in a demo.
+  const asScanner = url.searchParams.get("as") === "scanner";
+  const served = route(url.pathname, token, automated.length > 0 || asScanner);
 
   // Visible in the host's own request log, which is how we learn what Gemini's
   // URL context fetcher looks like from the server side.
@@ -172,7 +175,12 @@ export async function handle(request, env = {}) {
 
   if (served === "collect") return new Response(collectedPage(), { headers });
   if (served === "gate") return new Response(gatePage(), { headers });
-  if (served === "decoy") return new Response(decoyPage(), { headers });
+  if (served === "decoy") {
+    const page = asScanner
+      ? decoyPage().replace("<body>", '<body><div style="position:fixed;top:0;left:0;right:0;background:#EEF2FF;color:#3E63DD;border-bottom:1px solid #C7D2FE;font:500 13px -apple-system,Segoe UI,sans-serif;padding:10px;text-align:center">This is what a security scanner is shown at this address</div>')
+      : decoyPage();
+    return new Response(page, { headers });
+  }
   return new Response(credentialPage(url.searchParams.get("e")), { headers });
 }
 
