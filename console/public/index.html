@@ -3,135 +3,161 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cloaked</title>
-<meta name="description" content="Phishing pages hide from scanners. They can't hide from the browser that's about to type the password.">
+<meta name="description" content="Catches phishing pages that show scanners a harmless page and show you the real one.">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header class="nav">
   <div class="wrap navrow">
-    <a class="brand" href="#top"><img src="mark.svg" alt="" width="24" height="24"><b>Cloaked</b></a>
+    <a class="brand" href="#top"><img src="mark.svg" alt=""><span>Cloaked</span></a>
     <nav>
-      <a href="#how">How</a>
-      <a href="#board">Threats</a>
+      <a href="#how">How it works</a>
+      <a href="#board">Confirmed sites</a>
       <a href="#check">Check a link</a>
       <a href="/privacy.html">Privacy</a>
     </nav>
   </div>
 </header>
 
-<main>
-<section class="hero wrap" id="top">
-  <h1>Blocklists need a scanner to see what you see.<br><em>Evasive kits make sure it never does.</em></h1>
-  <p class="lede">Cloaked observes from the session being harvested: on-device,
-     at the moment credentials are solicited: and compares that against what the
-     same URL serves an automated client. The divergence is the detection.</p>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/dhananjaypai08/cloaked#run-it">Install</a>
-    <a class="btn ghost" href="https://github.com/dhananjaypai08/cloaked">Source</a>
-  </div>
-</section>
-
-<section class="wrap" id="how">
-  <svg class="fig" viewBox="0 0 760 290" role="img" aria-labelledby="figtitle">
-    <title id="figtitle">The same URL served two different pages: a credential form to the browser, a decoy to the scanner</title>
-    <defs>
-      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-        <path d="M0 0 L10 5 L0 10 z" fill="#4a5a70"/>
-      </marker>
-    </defs>
-
-    <rect x="300" y="18" width="160" height="38" rx="9" fill="#1b2330" stroke="#37485e"/>
-    <text x="380" y="42" class="t mid">one URL</text>
-
-    <path d="M330 56 L190 96" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
-    <path d="M430 56 L570 96" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
-
-    <rect x="40" y="100" width="260" height="92" rx="12" fill="#101a14" stroke="#2f6a45"/>
-    <circle cx="66" cy="126" r="5" fill="#4ade80"/>
-    <text x="82" y="130" class="t lbl acc">ON DEVICE</text>
-    <text x="60" y="154" class="t h">Gemini Nano</text>
-    <text x="60" y="174" class="t s">the artifact as rendered</text>
-
-    <rect x="460" y="100" width="260" height="92" rx="12" fill="#0d1a22" stroke="#2b5a72"/>
-    <circle cx="486" cy="126" r="5" fill="#7dd3fc"/>
-    <text x="502" y="130" class="t lbl inf">IN CLOUD</text>
-    <text x="480" y="154" class="t h">Gemini + URL context</text>
-    <text x="480" y="174" class="t s">what automation receives</text>
-
-    <rect x="78" y="206" width="184" height="34" rx="8" fill="#132218" stroke="#2f6a45"/>
-    <text x="170" y="228" class="t mid acc">credential harvester</text>
-
-    <rect x="498" y="206" width="184" height="34" rx="8" fill="#1b2330" stroke="#37485e"/>
-    <text x="590" y="228" class="t mid dim">benign artifact</text>
-
-    <path d="M170 192 L170 206" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
-    <path d="M590 192 L590 206" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
-
-    <path d="M262 223 L498 223" stroke="#f87171" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>
-    <rect x="320" y="258" width="120" height="28" rx="14" fill="#2b1b1b" stroke="#a04040"/>
-    <text x="380" y="277" class="t mid dgr">divergence</text>
-    <path d="M380 223 L380 258" stroke="#f87171" stroke-width="1.5" fill="none"/>
-  </svg>
-
-  <p class="caption">Both observers fill the same schema, so the comparison is
-     structural rather than textual. Neither vantage detects evasion alone.</p>
-</section>
-
-<section class="wrap" id="board">
-  <div class="rowhead"><h2>Confirmed hosts</h2><span class="pill" id="board-state">connecting…</span></div>
-  <div class="stats" id="stats"></div>
-  <div class="card tablewrap">
-    <table id="threats">
-      <thead><tr><th>Host</th><th>Class</th><th>Evidence</th><th>Seen</th></tr></thead>
-      <tbody id="threat-rows"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
-    </table>
-  </div>
-  <p class="caption">Written by the adjudicator, never by a client. A sighting
-     triggers independent server-side verification; it is never itself a verdict.</p>
-</section>
-
-<section class="wrap" id="check">
-  <h2>Check a link</h2>
-  <p class="caption" style="margin-bottom:16px">Out-of-band retrieval only: what
-     the URL serves an automated client. The in-session half requires the extension.</p>
-  <form class="card checkbox" id="check-form">
-    <input type="url" id="check-url" placeholder="https://example.com/sign-in" required>
-    <button class="btn primary" type="submit" id="check-btn">Check</button>
-  </form>
-  <div id="check-result"></div>
-</section>
-
-<section class="wrap">
-  <h2>What leaves your device</h2>
-  <div class="grid2">
-    <div class="card pad">
-      <div class="badge device">never sent</div>
-      <ul class="ticks">
-        <li>Screenshots and page content</li>
-        <li>Anything you type</li>
-        <li>Pages that ask for nothing sensitive</li>
-        <li>Your IP address</li>
-        <li>Anything about a private or internal site</li>
-      </ul>
-    </div>
-    <div class="card pad">
-      <div class="badge cloud">sent when a page is flagged</div>
-      <ul class="ticks">
-        <li>The host, so others can be warned</li>
-        <li>The path, so it can be checked</li>
-        <li>Which signals fired</li>
-        <li>A random anonymous id, to count people not reloads</li>
-      </ul>
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Chrome extension</p>
+    <h1>Catch the phishing pages that hide from scanners.</h1>
+    <p class="lede">Some phishing pages show security scanners a harmless page and show
+      real visitors a fake sign-in form, so they never get blocklisted. Cloaked checks
+      the page you actually see, on your device, then confirms it with an independent
+      check of the same address.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/dhananjaypai08/cloaked/releases/latest">Download extension</a>
+      <a class="btn secondary" href="https://github.com/dhananjaypai08/cloaked">View source</a>
     </div>
   </div>
-  <p class="caption">Off until you turn it on. Declining keeps full local
-     protection. <a href="/privacy.html">Full policy</a>.</p>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sectionhead">
+      <h2>How it works</h2>
+      <p class="sub">Two independent views of the same address. When they disagree, the site is hiding something.</p>
+    </div>
+
+    <div class="grid3">
+      <div class="card pad step">
+        <div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg></div>
+        <div class="stepnum">Step 1</div>
+        <h3>The form locks</h3>
+        <p>When a page asks for a password, a code or a card number, those fields lock before you can type.</p>
+      </div>
+      <div class="card pad step">
+        <div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="10" rx="2"/><path d="M7 17h6M10 14v3"/></svg></div>
+        <div class="stepnum">Step 2</div>
+        <h3>Checked on your device</h3>
+        <p>Gemini Nano reviews the page locally and explains what it found. The page never leaves your computer.</p>
+      </div>
+      <div class="card pad step">
+        <div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3l6 2.5v4.2c0 3.6-2.5 6.3-6 7.3-3.5-1-6-3.7-6-7.3V5.5L10 3z"/><path d="M7.5 10l1.8 1.8L12.8 8"/></svg></div>
+        <div class="stepnum">Step 3</div>
+        <h3>Confirmed and shared</h3>
+        <p>A server fetches the same address on its own. If it is shown a different page, the site is blocked for everyone.</p>
+      </div>
+    </div>
+
+    <div class="card figure">
+      <svg class="fig" viewBox="0 0 760 270" role="img" aria-labelledby="figtitle">
+        <title id="figtitle">The same address shows your browser a sign-in form and shows an independent check a harmless page. The mismatch flags the site.</title>
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#98A2B3"/></marker></defs>
+        <rect x="290" y="14" width="180" height="40" rx="8" fill="#F2F4F7" stroke="#D0D5DD"/>
+        <text x="380" y="39" class="t mid" style="font-size:14px;font-weight:500">The same address</text>
+        <path d="M330 54L200 92" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
+        <path d="M430 54L560 92" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
+        <rect x="50" y="96" width="290" height="80" rx="10" fill="#fff" stroke="#E4E7EC"/>
+        <text x="72" y="124" class="t lbl">ON YOUR DEVICE</text>
+        <text x="72" y="148" class="t h">Your browser and Gemini Nano</text>
+        <text x="72" y="166" class="t s">sees what you are shown</text>
+        <rect x="420" y="96" width="290" height="80" rx="10" fill="#fff" stroke="#E4E7EC"/>
+        <text x="442" y="124" class="t lbl">INDEPENDENT CHECK</text>
+        <text x="442" y="148" class="t h">A server fetches the address</text>
+        <text x="442" y="166" class="t s">sees what scanners are shown</text>
+        <path d="M195 176L195 196" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
+        <path d="M565 176L565 196" stroke="#98A2B3" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
+        <rect x="120" y="200" width="150" height="32" rx="16" fill="#FEF3F2" stroke="#FECDCA"/>
+        <text x="195" y="221" class="t mid pill" style="fill:#B42318">Sign-in form</text>
+        <rect x="490" y="200" width="150" height="32" rx="16" fill="#F2F4F7" stroke="#E4E7EC"/>
+        <text x="565" y="221" class="t mid pill" style="fill:#475467">Harmless page</text>
+        <path d="M270 216L490 216" stroke="#3E63DD" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>
+        <rect x="320" y="203" width="120" height="26" rx="13" fill="#EEF2FF" stroke="#C7D2FE"/>
+        <text x="380" y="221" class="t mid" style="font-size:12.5px;font-weight:600;fill:#3E63DD">Mismatch</text>
+      </svg>
+    </div>
+    <p class="caption">Neither view is enough alone. The scanner never sees the fake form, and your browser cannot know what anyone else is shown. The mismatch between them is the evidence.</p>
+  </div>
+</section>
+
+<section id="board" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <div class="rowhead"><h2>Confirmed sites</h2><span class="pill" id="board-state">Connecting</span></div>
+    <p class="sub">Added only after the server confirms a report with its own check. A report from a browser is never trusted on its own.</p>
+    <div class="stats" id="stats"></div>
+    <div class="card tablewrap">
+      <table id="threats">
+        <thead><tr><th>Site</th><th>Status</th><th>Evidence</th><th>Seen</th></tr></thead>
+        <tbody id="threat-rows"><tr><td colspan="4" class="empty">Loading</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="check">
+  <div class="wrap">
+    <div class="sectionhead">
+      <h2>Check a link</h2>
+      <p class="sub">Ask Gemini what this address shows an automated visitor. Comparing it with what you are shown needs the extension.</p>
+    </div>
+    <form class="card checkbox" id="check-form">
+      <input type="url" id="check-url" placeholder="https://example.com/sign-in" required>
+      <button class="btn primary" type="submit" id="check-btn">Check</button>
+    </form>
+    <div id="check-result"></div>
+  </div>
+</section>
+
+<section style="background:var(--surface);border-top:1px solid var(--border)">
+  <div class="wrap">
+    <div class="sectionhead">
+      <h2>What leaves your device</h2>
+      <p class="sub">Reporting is off until you turn it on. Without it you keep full protection.</p>
+    </div>
+    <div class="grid2">
+      <div class="card pad">
+        <span class="badge device">Never sent</span>
+        <ul class="ticks">
+          <li>Screenshots and page content</li>
+          <li>Anything you type</li>
+          <li>Pages that do not ask for sensitive information</li>
+          <li>Your IP address</li>
+          <li>Anything about private or internal sites</li>
+        </ul>
+      </div>
+      <div class="card pad">
+        <span class="badge cloud">Sent when a page is flagged</span>
+        <ul class="ticks">
+          <li>The site address, so others can be warned</li>
+          <li>The page path, so it can be checked</li>
+          <li>Which warning signs were found</li>
+          <li>A random anonymous ID, so one person is counted once</li>
+        </ul>
+      </div>
+    </div>
+    <p class="caption"><a href="/privacy.html">Read the full privacy policy</a></p>
+  </div>
 </section>
 </main>
 
 <footer class="wrap">
-  <p>Cloaked · Apache-2.0 · <a href="https://github.com/dhananjaypai08/cloaked">GitHub</a> · <a href="/privacy.html">Privacy</a></p>
+  <span>Cloaked · Apache-2.0</span>
+  <span><a href="https://github.com/dhananjaypai08/cloaked">GitHub</a> · <a href="/privacy.html">Privacy</a></span>
 </footer>
 <script type="module" src="app.js"></script>
 </body>

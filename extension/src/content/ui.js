@@ -9,65 +9,68 @@ const CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 .wrap {
-  font: 400 14px/1.5 ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #E6EDF7;
-  --ink: #0B0E14; --surface: #141A24; --border: #243040;
-  --muted: #8B9AAF; --accent: #4ADE80; --warn: #FBBF24; --danger: #F87171;
+  font: 400 14px/1.55 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  color: #101828;
+  --surface:#FFFFFF; --subtle:#F2F4F7; --border:#E4E7EC; --border-strong:#D0D5DD;
+  --text-2:#475467; --text-3:#667085; --accent:#3E63DD; --accent-hover:#3358D4;
+  --warn:#B54708; --warn-soft:#FFFAEB; --warn-border:#FEDF89;
+  --danger:#B42318; --danger-soft:#FEF3F2; --danger-border:#FECDCA;
+  --ok:#067647; --ok-soft:#ECFDF3; --ok-border:#ABEFC6; --cloud-soft:#EEF2FF; --cloud-border:#C7D2FE;
 }
 .scrim {
   position: fixed; inset: 0; z-index: 2147483647;
-  background: rgba(5, 8, 13, .72); backdrop-filter: blur(6px);
+  background: rgba(16, 24, 40, .45); backdrop-filter: blur(3px);
   display: grid; place-items: center; padding: 24px;
-  animation: fade .18s ease-out;
+  animation: fade .15s ease-out;
 }
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
-@keyframes rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 .card {
-  width: min(480px, 100%); background: var(--surface);
-  border: 1px solid var(--border); border-radius: 14px;
-  box-shadow: 0 24px 64px rgba(0,0,0,.5); overflow: hidden;
-  animation: rise .22s cubic-bezier(.2,.8,.3,1);
+  width: min(460px, 100%); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 20px 48px rgba(16,24,40,.18); overflow: hidden;
+  animation: rise .2s cubic-bezier(.2,.8,.3,1);
 }
-.head { display: flex; gap: 12px; align-items: flex-start; padding: 20px 20px 14px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex: none; }
-.dot.t2 { background: var(--warn); box-shadow: 0 0 0 4px rgba(251,191,36,.15); }
-.dot.t3 { background: var(--danger); box-shadow: 0 0 0 4px rgba(248,113,113,.15); }
-.dot.pending { background: var(--muted); animation: pulse 1.1s ease-in-out infinite; }
-@keyframes pulse { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
-h1 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
-.sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
-.host { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
-  color: #CBD5E1; background: rgba(255,255,255,.04); border: 1px solid var(--border);
-  border-radius: 6px; padding: 2px 6px; display: inline-block; margin-top: 8px;
+.head { display: flex; gap: 14px; align-items: flex-start; padding: 22px 22px 14px; }
+.icon { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.icon.t2 { background: var(--warn-soft); color: var(--warn); border: 1px solid var(--warn-border); }
+.icon.t3 { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); }
+.icon.pending { background: var(--subtle); color: var(--text-3); border: 1px solid var(--border); animation: pulse 1.1s ease-in-out infinite; }
+.icon svg { width: 18px; height: 18px; }
+@keyframes pulse { 0%,100% { opacity: .5 } 50% { opacity: 1 } }
+h1 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: #101828; }
+.sub { color: var(--text-2); font-size: 13.5px; margin-top: 4px; }
+.host { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: #101828;
+  background: var(--subtle); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 8px; display: inline-block; margin-top: 10px;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ul { list-style: none; padding: 0 20px 4px; display: grid; gap: 7px; }
-li { display: flex; gap: 9px; font-size: 13px; color: #CBD5E1; align-items: flex-start; }
-li::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--warn);
-  margin-top: 8px; flex: none; }
-.foot { display: flex; gap: 8px; padding: 16px 20px 18px; border-top: 1px solid var(--border);
-  margin-top: 12px; flex-wrap: wrap; }
-button { font: inherit; font-size: 13px; font-weight: 500; border-radius: 8px;
-  padding: 9px 14px; cursor: pointer; border: 1px solid transparent; transition: .12s; }
+ul { list-style: none; padding: 0 22px 6px 72px; display: grid; gap: 8px; }
+li { display: flex; gap: 10px; font-size: 13px; color: var(--text-2); align-items: flex-start; }
+li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--warn); margin-top: 7px; flex: none; }
+.foot { display: flex; gap: 8px; padding: 16px 22px; border-top: 1px solid var(--border);
+  margin-top: 14px; flex-wrap: wrap; background: #FCFCFD; }
+button { font: 500 13px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; border-radius: 8px;
+  padding: 9px 16px; cursor: pointer; border: 1px solid transparent; transition: background .12s; }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.primary { background: var(--accent); color: #06240F; flex: 1; min-width: 140px; }
-.primary:hover { filter: brightness(1.08); }
-.ghost { background: transparent; color: var(--muted); border-color: var(--border); }
-.ghost:hover { color: #E6EDF7; border-color: #37485E; }
-.meta { padding: 0 20px; font-size: 11px; color: var(--muted); display: flex;
-  gap: 6px; align-items: center; flex-wrap: wrap; }
-.badge { border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px;
-  font-size: 10.5px; letter-spacing: .02em; text-transform: uppercase; }
-.badge.device { color: var(--accent); border-color: rgba(74,222,128,.3); background: rgba(74,222,128,.07); }
-.badge.cloud  { color: #7DD3FC; border-color: rgba(125,211,252,.3); background: rgba(125,211,252,.07); }
+.primary { background: var(--accent); color: #fff; flex: 1; min-width: 140px; }
+.primary:hover { background: var(--accent-hover); }
+.ghost { background: var(--surface); color: #101828; border-color: var(--border-strong); }
+.ghost:hover { background: var(--subtle); }
+.meta { padding: 0 22px 0 72px; font-size: 12px; color: var(--text-3); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge { border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 500; }
+.badge.device { color: var(--ok); border-color: var(--ok-border); background: var(--ok-soft); }
+.badge.cloud { color: var(--accent); border-color: var(--cloud-border); background: var(--cloud-soft); }
 .banner {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 2147483646;
-  background: var(--surface); border-bottom: 1px solid var(--border);
-  padding: 10px 16px; display: flex; gap: 12px; align-items: center;
-  font-size: 13px; animation: rise .2s ease-out;
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 2147483646;
+  width: min(640px, calc(100% - 24px));
+  background: var(--warn-soft); border: 1px solid var(--warn-border); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(16,24,40,.12);
+  padding: 10px 12px 10px 16px; display: flex; gap: 12px; align-items: center;
+  font-size: 13px; animation: rise .2s ease-out; color: var(--warn);
 }
-.banner .grow { flex: 1; color: #CBD5E1; }
-.x { background: none; border: none; color: var(--muted); font-size: 18px; line-height: 1;
-  padding: 2px 6px; cursor: pointer; }
+.banner .grow { flex: 1; color: #7A2E0E; }
+.x { background: none; border: none; color: var(--warn); font-size: 18px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
 `;
 
 const ID = "__cloaked_ui__";
@@ -132,7 +135,23 @@ export function showInterlock(v, handlers) {
   const card = el("div", "card");
 
   const head = el("div", "head");
-  head.append(el("div", `dot ${v.pending ? "pending" : "t2"}`));
+  const tierClass = v.pending ? "pending" : (v.tier >= 3 ? "t3" : "t2");
+  const icon = el("div", `icon ${tierClass}`);
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  const path = document.createElementNS(svgNS, "path");
+  path.setAttribute("d", v.pending
+    ? "M10 4v6l3.5 2M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16z"
+    : "M4 9V6.5a6 6 0 0 1 12 0V9M3.5 9h13v8h-13z");
+  svg.append(path);
+  icon.append(svg);
+  head.append(icon);
   const headText = el("div");
   headText.append(
     el("h1", null, v.pending ? "Checking this page…" : "This page is asking for sensitive information"),
@@ -178,7 +197,7 @@ export function showBanner(v, handlers) {
   wrap.replaceChildren();
 
   const bar = el("div", "banner");
-  bar.append(el("div", "dot t2"));
+  bar.append(el("div", "dot"));
   const grow = el("div", "grow", v.reasons?.[0] || "Something about this page is unusual.");
   bar.append(grow);
   const badge = inferenceBadge(v.inferenceSource);

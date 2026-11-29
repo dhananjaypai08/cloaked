@@ -34,7 +34,7 @@ function emptyRow(message) {
 }
 
 if (!isConfigured()) {
-  setState("not configured", "err");
+  setState("Not configured", "err");
   $("threat-rows").replaceChildren(
     emptyRow("Firebase config missing from this build: see SETUP.md step B2")
   );
@@ -85,17 +85,17 @@ const crawlerModel = getGenerativeModel(ai, {
 });
 
 await signInAnonymously(auth).catch((e) => {
-  setState("sign-in failed", "err");
+  setState("Sign-in failed", "err");
   console.error(e);
 });
 
 // ---------------------------------------------------------------- the board
 
 const CLASS_LABEL = {
-  adjudicated: "adjudicated",
-  "cloaked-suspect": "cloaked",
-  community: "community",
-  feed: "feed",
+  adjudicated: "Impersonation",
+  "cloaked-suspect": "Cloaking",
+  community: "Reported by many",
+  feed: "Threat feed",
 };
 
 function ago(ts) {
@@ -117,10 +117,10 @@ function renderStats(rows) {
   const cloakedCount = rows.filter((r) => /no credential form|served a page with no/.test(r.evidence || "")).length;
 
   const stats = [
-    [rows.length, "hosts listed"],
-    [cloakedCount, "scanner-blind"],
-    [counts.adjudicated || 0, "adjudicated"],
-    [counts["cloaked-suspect"] || 0, "cloaking suspected"],
+    [rows.length, "Sites listed"],
+    [cloakedCount, "Hidden from scanners"],
+    [counts.adjudicated || 0, "Impersonating a brand"],
+    [counts["cloaked-suspect"] || 0, "Showing scanners a different page"],
   ];
   $("stats").replaceChildren(
     ...stats.map(([n, label]) => {
@@ -134,7 +134,7 @@ function renderStats(rows) {
 function renderRows(rows) {
   const tbody = $("threat-rows");
   if (!rows.length) {
-    tbody.replaceChildren(emptyRow("No hosts listed yet. Entries appear here when the adjudicator confirms one."));
+    tbody.replaceChildren(emptyRow("No sites confirmed yet. They appear here as soon as the server confirms a report."));
     return;
   }
   tbody.replaceChildren(
@@ -153,12 +153,12 @@ onSnapshot(
   query(collection(db, "threats"), orderBy("updated_at", "desc"), limit(50)),
   (snap) => {
     const rows = snap.docs.map((d) => ({ host: d.id, ...d.data() }));
-    setState(`live · ${rows.length}`, "live");
+    setState("Live", "live");
     renderStats(rows);
     renderRows(rows);
   },
   (err) => {
-    setState("unavailable", "err");
+    setState("Unavailable", "err");
     console.error(err);
   }
 );
@@ -185,8 +185,8 @@ $("check-form").addEventListener("submit", async (e) => {
     } else {
       const asks = (perception.solicitation || []).filter((s) => s !== "none");
       card.append(el("h3", null, asks.length
-        ? `A scanner is served a page asking for ${asks.join(", ")}`
-        : "A scanner is served a page that asks for nothing sensitive"));
+        ? `An automated visitor is asked for: ${asks.join(", ")}`
+        : "An automated visitor is not asked for anything sensitive"));
 
       const dl = el("dl", "kv");
       const add = (k, v) => { dl.append(el("dt", null, k), el("dd", null, v || "-")); };
@@ -198,7 +198,7 @@ $("check-form").addEventListener("submit", async (e) => {
       card.append(dl);
 
       card.append(el("p", "fine",
-        "This is one half of the picture. Cloaking is only visible when this is compared with what the page shows a real browser, which is what the extension does on your device."));
+        "This is one of two views. A site is only flagged when this differs from what your own browser is shown, which the extension checks on your device."));
     }
     $("check-result").replaceChildren(card);
   } catch (err) {
