@@ -195,12 +195,6 @@ console/                   website: confirmed sites and link check
 test/                      unit tests and browser tests
 ```
 
-## Not done yet
-
-Recognising known phishing kits from page structure, a labelled test set for
-tuning thresholds, server checks from several regions, analysing HTML
-attachments opened from disk, and a Chrome Web Store listing.
-
 ## Licence
 
 Apache-2.0
