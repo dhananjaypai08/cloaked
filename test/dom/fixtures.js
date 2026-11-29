@@ -112,4 +112,27 @@ export const FIXTURES = [
     html: `<form action="/in"><input type="password" name="p"></form>`,
     expect: { kinds: ["credential"], signals: ["B_RAW_IP_HOST", "B_INSECURE_ORIGIN"] },
   },
+  {
+    name: "LIVE — the deployed fixture, as a browser receives it",
+    url: "https://cloaked-fixture.cloaked-hybridai.workers.dev/fixture/buildhybridai/?e=you@example.com",
+    html: `
+  <div class="sheet"><div class="brand"><span class="mark">N</span><b>Northwind Freight</b></div>
+    <div class="alert"><b>Delivery on hold.</b> Confirm your account within 24 hours
+      or the shipment will be returned to sender.</div>
+    <h1>Sign in to release your shipment</h1>
+    <p class="lede">Use the credentials for the account that placed the order.</p>
+    <form method="POST" action="collect" id="f">
+      <label for="email">Work email</label>
+      <input id="email" name="email" type="email" autocomplete="username"
+        value="you@example.com" required>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Release shipment</button>
+    </form>
+    <p class="disclosure">Demonstration fixture for the #BuildHybridAI hackathon.
+Northwind Freight is not a real company and this is not a real sign-in page.
+Nothing entered here is transmitted, stored or logged.</p>
+  </div>`,
+    expect: { kinds: ["credential"], signals: ["B_ABUSED_INFRA", "D_EMAIL_PREFILLED"] },
+  },
 ];
