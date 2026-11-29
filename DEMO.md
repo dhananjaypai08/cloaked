@@ -1,174 +1,94 @@
 # Demo
 
-Three minutes. Everything happens in Chrome, using two profiles: **A** is the
-person who meets the phishing page first, **B** is everyone else.
+## The story in one line
 
-```mermaid
-sequenceDiagram
-    participant A as Browser A
-    participant P as Phishing page
-    participant F as Firestore
-    participant S as Adjudicator
-    participant B as Browser B
+Your browser catches a phishing page that hides from scanners, reports it, a
+server confirms it, and the next person is protected before the page even
+loads.
 
-    A->>P: opens the link
-    P-->>A: fake sign-in form
-    Note over A: fields lock, Gemini Nano judges it on device
-    A->>F: report
-    F->>S: new report
-    S->>P: fetches the same address itself
-    P-->>S: harmless page
-    S->>F: confirmed
-    B->>P: opens the same link
-    B->>F: is this site confirmed?
-    F-->>B: yes
-    Note over B: blocked, with the server's reason
+## What you need
+
+- **Chrome**, with the Cloaked extension loaded.
+- **A second Chrome profile** (a second "person" on the same computer), also
+  with the extension loaded. This stands in for everyone else.
+- The console open in a tab: https://cloaked-98efd.web.app
+
+The test phishing address, used throughout:
+
 ```
-
-## Before you record
-
-### Words used below
-
-- **Toolbar icon**: the Cloaked logo at the top right of Chrome, next to the
-  address bar. If you do not see it, click the puzzle-piece icon there and
-  click the pin next to Cloaked.
-- **Popup**: the small panel that opens when you click the toolbar icon.
-- **Reporting**: a checkbox inside the popup, labelled *Share flagged hosts so
-  other people are warned*. When it is ticked, Cloaked tells the server about
-  phishing pages it finds. When it is not, nothing leaves your computer.
-- **Profile**: Chrome lets one computer have several separate "people", each
-  with its own window, extensions and history. The demo uses two, so you can
-  show that someone else is protected after you find the page.
-
-### 1. Profile A: the one you already use
-
-1. Make sure Cloaked is loaded: `chrome://extensions`, Cloaked is listed and
-   switched on. If you changed anything, click its reload arrow.
-2. Click the Cloaked **toolbar icon**. In the popup, tick **Reporting**.
-
-### 2. Profile B: a second person
-
-1. Click your profile picture at the top right of Chrome, then **Add**.
-2. Choose **Continue without an account**, name it `Demo B`, click **Done**.
-   A new Chrome window opens. That window is profile B.
-3. In that window go to `chrome://extensions`, switch on **Developer mode**
-   (top right), click **Load unpacked**, and choose:
-   ```text
-   /Users/dhananjaypai/Coding/Personal/cloaked/dist
-   ```
-4. The Cloaked setup page opens. Click **Allow site access**, then
-   **Download model**. Leave Reporting unticked here; B only needs to receive
-   warnings.
-
-You now have two Chrome windows. Keep them side by side.
-
-### 3. One more tab
-
-In profile A, open the console: https://cloaked-98efd.web.app
-
-### 4. Practice once
-
-Run through everything below one time before recording. The first run warms
-up the server, so the timings hold when you record.
-
-The test page used throughout:
-
-```text
 https://cloaked-fixture.cloaked-hybridai.workers.dev/fixture/buildhybridai/?e=you@example.com
 ```
 
-## 0:00 The problem (20s)
+## The simple steps
 
-Show the console's diagram.
+**1. Show the trick (console, 20s).**
+Open the console and scroll to **See it for yourself**. Two pictures, same web
+address: a sign-in form on the left (what you get), a boring property listing
+on the right (what a scanner gets). The scanner sees nothing worth reporting,
+so the page never gets onto a blocklist.
 
-> "Some phishing pages show security scanners a harmless page and show real
-> people a fake sign-in form. The scanner never sees the form, so the page
-> never gets blocked."
+**2. Your browser catches it (profile A, 30s).**
+In your normal Chrome, open the test address. The password field **locks**
+before you can type, and a panel lists why: free hosting often used for
+phishing, right-click disabled, your email pre-filled from the link.
 
-## 0:20 Browser A meets the page (35s)
+**3. It was judged on your device (profile A, 20s).**
+Click the Cloaked icon. The popup shows an **on-device** badge: Gemini Nano
+judged the page locally, the screenshot never left your machine. It also says
+the page was **reported**, so other people can be warned.
 
-In the **profile A** window, open the test page. Click the password field and try to type.
+**4. A server confirms it, on its own (console, 30s).**
+Go to the console's **Check a link** box, paste the test address, press Check.
+The server fetches the same address the way a scanner would and shows you the
+page it got: the property listing, with **no sign-in form**. Your browser saw
+a sign-in form at the same address. That difference is the proof.
 
-> "The moment the page asks for a password, the fields lock. That happens
-> before any scoring, because the damage is done when you submit."
+Scroll to **Threat list**: the site now appears under "Confirmed by Cloaked",
+with the reason written out.
 
-Read two reasons from the warning, for example the site being on free
-hosting that phishing often uses, and the email address pre-filled from the
-link.
+**5. The next person is protected (profile B, 30s).**
+Switch to the second Chrome profile, which has never seen this page. Open the
+same address. It is **blocked before it loads**, and the reason says the
+server confirmed it. The second browser learned from the first one's report.
 
-## 0:55 Judged on the device (30s)
+**6. It still works offline (profile B, 15s).**
+Turn off Wi-Fi and reload. Still blocked. The threat list and the model are
+both on the device.
 
-Click the Cloaked **toolbar icon** to open the popup.
+**7. It does not cry wolf (profile B, 15s).**
+Open a real sign-in page, like github.com/login. Nothing happens. Trusted
+sites are never checked, locked or reported.
 
-> "Gemini Nano checked this page on my machine. This badge is the SDK telling
-> us where the model ran. The screenshot never left the computer."
+## How the "learning" works, in plain terms
 
-Point at the reasons, then at the line under **Reporting**, which now says **reported**.
+- One person's browser finds a phishing page and **reports just the address**,
+  never the page or anything typed.
+- A **server checks it independently** and, if it is really cloaking, adds it
+  to a shared list.
+- Every browser **syncs that list** and blocks the address before it loads.
+- So the system gets smarter from real sightings, and that knowledge reaches
+  everyone, while the judging of each page still happens privately on each
+  person's own device.
 
-> "Rule checks set a minimum score. The model can raise it but never lower
-> it, so text written to fool the model cannot talk its way out."
+## Making the second profile
 
-## 1:25 The server confirms it (35s)
+1. Click your profile picture, top right of Chrome, then **Add**.
+2. Choose **Continue without an account**, name it `Demo B`, click **Done**.
+3. In the new window: `chrome://extensions`, turn on **Developer mode**, click
+   **Load unpacked**, and choose the `dist` folder.
+4. On the setup page, click **Allow site access** and **Download model**.
 
-Switch to the console and scroll to **Confirmed sites**. The site appears
-within about 30 seconds, without refreshing.
-
-> "My browser reported what it saw. The server then fetched the same address
-> itself, with no help from my browser. It was shown a page that asks for
-> nothing. That mismatch is the proof, and the attacker cannot remove it
-> without giving up the trick that hides them."
-
-Read the evidence line on the board aloud.
-
-## 2:00 Browser B is protected (30s)
-
-Switch to the **profile B** window and paste the same test page link.
-
-> "A different person, who has never seen this page. It is blocked
-> immediately, and the reason says the server confirmed it."
-
-Point at **Confirmed by the server: scanners are shown a different page at
-this address.**
-
-## 2:30 It does not cry wolf (20s)
-
-Still in the **profile B** window, open a real sign-in page such as github.com/login.
-
-> "Nothing happens here. Trusted sites are never checked, never locked and
-> never reported."
-
-End on the console's **What leaves your device** section.
-
-## Features shown
-
-| Feature | When |
-|---|---|
-| Page that hides from scanners | 0:20 |
-| Field lock before scoring | 0:20 |
-| Rule checks with plain reasons | 0:20 |
-| Gemini Nano on device through Firebase AI Logic | 0:55 |
-| Proof of where the model ran | 0:55 |
-| Model can raise but never lower the score | 0:55 |
-| Report to Firestore, anonymous sign-in | 0:55 |
-| Independent server check in a Cloud Function | 1:25 |
-| Live list in the console | 1:25 |
-| Protection reaching another browser | 2:00 |
-| No warnings on trusted sites | 2:30 |
-| Privacy | 2:30 |
-
-## If something goes wrong on camera
+## If something does not happen on camera
 
 | Problem | Fix |
 |---|---|
-| Popup says “not reported” | In profile A's popup, tick Reporting, then reload the test page |
-| Site does not appear on the board | Wait 30 seconds; the first report after a quiet period is slower |
-| Browser B is not blocked | Reload the page in B once the site is on the board |
-| Fields never lock | Site access not granted in that profile; rerun onboarding |
+| Nothing locks | Site access not granted. Open the setup page again, then reload the tab |
+| Popup says "not reported" | Tick Reporting in the popup, then reload the test page |
+| Site not on the board yet | Wait up to a minute; the first report after a quiet spell is slower |
+| Profile B not blocked | Reload the page in B once the site is on the board |
 
-## Rules
+## For recording
 
-- Under 3 minutes. Only the first three minutes are judged.
-- No real brand, logo or domain on screen apart from the sign-in page at the
-  end, which is only there to show nothing happens.
+- Keep it under 3 minutes. Only the first 3 minutes are judged.
+- No real company on screen, except the real sign-in page at the very end.
 - English, or English subtitles.
-- Say only what is visibly happening.
