@@ -1,0 +1,77 @@
+// The adjudicator.
+//
+// A sighting from a device only ever TRIGGERS this. It never writes to
+// threats itself. Everything that decides what other devices enforce is
+// gathered here, server-side, from sources the reporting client cannot touch.
+
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { logger } from "firebase-functions";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+
+import { domainAgeDays, probe } from "./evidence.js";
+import { decide } from "./rules.js";
+
+const DAY = 86400000;
+
+export const adjudicate = onDocumentCreated(
+  { document: "sightings/{id}", region: "us-central1", timeoutSeconds: 60, memory: "256MiB" },
+  async (event) => {
+    const sighting = event.data?.data();
+    if (!sighting?.host) return;
+
+    const host = String(sighting.host).toLowerCase();
+    const db = getFirestore();
+
+    // The client's own cloud view is recorded, never trusted. Written here, by
+    // the server, so it cannot be forged from a device.
+    const probeResult = await probe(`https://${host}${sighting.path || "/"}`);
+    const ageDays = await domainAgeDays(host);
+
+    await db.collection("cloud_views").add({
+      host,
+      at: FieldValue.serverTimestamp(),
+      probe: probeResult,
+      age_days: ageDays,
+      client_cloud_view: sighting.cloud_view || null,
+      client_retrieval: sighting.cloud_retrieval || null,
+    }).catch((e) => logger.warn("cloud_view write failed", e));
+
+    // Distinct reporters in the last 24 hours.
+    const since = new Date(Date.now() - DAY);
+    const recent = await db.collection("sightings")
+      .where("host", "==", host).where("at", ">=", since).limit(50).get()
+      .catch(() => null);
+    const corroborations = recent
+      ? new Set(recent.docs.map((d) => d.get("reporter") || d.id)).size
+      : 1;
+
+    const verdict = decide({ host, sighting, probeResult, ageDays, corroborations });
+
+    if (!verdict.broadcast) {
+      logger.info("no broadcast", { host, why: verdict.why });
+      await db.collection("review_queue").doc(host).set({
+        host, why: verdict.why, age_days: ageDays,
+        last_seen: FieldValue.serverTimestamp(),
+        sightings: FieldValue.increment(1),
+      }, { merge: true }).catch(() => {});
+      return;
+    }
+
+    await db.collection("threats").doc(host).set({
+      host,
+      class: verdict.class,
+      tier: verdict.tier,
+      evidence: verdict.why,
+      claimed_entity: sighting.claimed_entity || null,
+      age_days: ageDays,
+      probe_status: probeResult.status ?? null,
+      probe_title: probeResult.title ?? null,
+      first_seen: FieldValue.serverTimestamp(),
+      updated_at: FieldValue.serverTimestamp(),
+      expires_at: new Date(Date.now() + verdict.ttlDays * DAY),
+      sightings: FieldValue.increment(1),
+    }, { merge: true });
+
+    logger.info("broadcast", { host, class: verdict.class, tier: verdict.tier });
+  }
+);

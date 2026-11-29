@@ -1,0 +1,39 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": ["node_modules", ".git", "*.log"]
+    }
+  ],
+  "hosting": [
+    {
+      "target": "console",
+      "public": "console/dist",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "rewrites": [{ "source": "**", "destination": "/index.html" }],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [{ "key": "X-Content-Type-Options", "value": "nosniff" }]
+        }
+      ]
+    },
+    {
+      "target": "fixture",
+      "public": "fixture/public",
+      "ignore": ["firebase.json", "**/.*"],
+      "rewrites": [{ "source": "/fixture/**", "function": "fixture" }],
+      "headers": [
+        {
+          "source": "**",
+          "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// The design rule: no client-supplied claim reaches another device's
+// enforcement path without server-side corroboration. Clients may ONLY create
+// sightings and feedback. Everything that drives enforcement elsewhere —
+// cloud_views and threats — is written by Cloud Functions, which bypass these
+// rules via the Admin SDK.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function minimised(d) {
+      // A sighting carries the host in clear, because that is what other
+      // devices must match. It must never carry page content, a screenshot,
+      // the full path or the query string.
+      return d.keys().hasOnly([
+        'host', 'path_hash', 'signals', 'local_score', 'tier',
+        'device_view', 'cloud_view', 'cloud_retrieval', 'claimed_entity',
+        'official_domains', 'vantage_signals', 'inference_source',
+        'pack_version', 'vantage', 'at'
+      ])
+      && d.host is string && d.host.size() > 3 && d.host.size() < 254
+      && d.tier is int && d.tier >= 0 && d.tier <= 3
+      && d.signals is list && d.signals.size() <= 40;
+    }
+
+    match /sightings/{id} {
+      // Create only. A sighting triggers adjudication; it never IS a verdict.
+      allow create: if signedIn() && minimised(request.resource.data);
+      allow read, update, delete: if false;
+    }
+
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['host', 'kind', 'note', 'at'])
+        && request.resource.data.kind in ['false_positive', 'false_negative'];
+      allow read, update, delete: if false;
+    }
+
+    // Written by the adjudicator only. Readable so devices can sync and the
+    // console can show the board.
+    match /threats/{host} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // The crawler-side view, recorded server-side from the model's actual
+    // response. Clients have no write access, so a forged cloud verdict is
+    // not possible.
+    match /cloud_views/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /fixture_hits/{id} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
