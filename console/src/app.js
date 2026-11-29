@@ -3,7 +3,7 @@
 
 import { initializeApp } from "firebase/app";
 import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
-import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
+import { getAI, getGenerativeModel, AgentPlatformBackend, InferenceMode } from "firebase/ai";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { collection, getFirestore, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 
@@ -72,7 +72,7 @@ if (RECAPTCHA_SITE_KEY !== "REPLACE_ME") {
 
 const auth = getAuth(app);
 const db = getFirestore(app);
-const ai = getAI(app, { backend: new GoogleAIBackend() });
+const ai = getAI(app, { backend: new AgentPlatformBackend("global") });
 
 // The same cloud observer the extension uses, with the same prompt and schema.
 const crawlerModel = getGenerativeModel(ai, {

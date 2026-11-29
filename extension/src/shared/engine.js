@@ -11,7 +11,7 @@
 
 import { initializeApp, getApp, getApps } from "firebase/app";
 import { CustomProvider, initializeAppCheck } from "firebase/app-check";
-import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
+import { getAI, getGenerativeModel, AgentPlatformBackend, InferenceMode } from "firebase/ai";
 
 import { firebaseConfig, isConfigured } from "./firebase-config.js";
 import { PERCEPTION_JSON_SCHEMA } from "./schema.js";
@@ -46,7 +46,7 @@ export function initFirebase() {
 }
 
 export function onDeviceModel(app) {
-  const ai = getAI(app, { backend: new GoogleAIBackend() });
+  const ai = getAI(app, { backend: new AgentPlatformBackend("global") });
   return getGenerativeModel(ai, {
     mode: InferenceMode.PREFER_ON_DEVICE,
     onDeviceParams: {

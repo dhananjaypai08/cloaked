@@ -60,6 +60,7 @@ export const adjudicate = onDocumentCreated(
     const corroborations = reporters.size;
 
     const verdict = decide({ host, sighting, probeResult, ageDays, corroborations });
+    await event.data.ref.update({ adjudicated_at: FieldValue.serverTimestamp() }).catch(() => {});
 
     if (!verdict.broadcast) {
       logger.info("no broadcast", { host, why: verdict.why });

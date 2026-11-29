@@ -12,3 +12,4 @@ ui-debug.log*
 functions/lib/
 functions/.env
 test/dom/build/
+cloaked-extension-*.zip

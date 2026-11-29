@@ -10,7 +10,7 @@
 
 import { initializeApp } from "firebase/app";
 import { CustomProvider, initializeAppCheck } from "firebase/app-check";
-import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
+import { getAI, getGenerativeModel, AgentPlatformBackend, InferenceMode } from "firebase/ai";
 import { getAuth, signInAnonymously } from "firebase/auth/web-extension";
 import { addDoc, collection, getDocs, getFirestore, limit, orderBy, query, serverTimestamp, where } from "firebase/firestore";
 import { fetchAndActivate, getRemoteConfig, getValue } from "firebase/remote-config";
@@ -66,7 +66,7 @@ function init() {
       weights: "{}",
     };
 
-    const ai = getAI(app, { backend: new GoogleAIBackend() });
+    const ai = getAI(app, { backend: new AgentPlatformBackend("global") });
 
     state.model = getGenerativeModel(ai, {
       // Prefer the device. The page never leaves the machine when Nano answers.
