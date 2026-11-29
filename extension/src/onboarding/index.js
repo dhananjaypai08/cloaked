@@ -6,6 +6,7 @@
 // Gemini Nano download. An offscreen document can never be focused, so it can
 // never supply user activation.
 
+import { deviceAvailability, initFirebase, onDeviceModel } from "../shared/engine.js";
 import { getPolicy, setPolicy } from "../shared/policy.js";
 
 const $ = (id) => document.getElementById(id);
@@ -21,17 +22,12 @@ async function refreshPermission() {
   return granted;
 }
 
+// Asked directly, in this page. It is a property of the browser, so it does
+// not go through the service worker and does not depend on Firebase.
 async function refreshModel() {
-  const res = await chrome.runtime.sendMessage({ type: "DEVICE_STATUS" }).catch(() => null);
-  const availability = res?.availability;
+  const availability = await deviceAvailability();
   const statusEl = $("model-status");
   const btn = $("download");
-
-  if (res?.error) {
-    statusEl.textContent = res.error;
-    btn.disabled = true;
-    return false;
-  }
 
   switch (availability) {
     case "available":
@@ -73,31 +69,31 @@ $("grant").addEventListener("click", async () => {
 });
 
 $("download").addEventListener("click", async () => {
+  // Started HERE, synchronously inside the click, against a model instance
+  // created in this page. Forwarding the request to the offscreen document
+  // loses the user activation the download requires, and an offscreen
+  // document can never be focused to supply its own.
   $("download").disabled = true;
   $("model-status").textContent = "Starting download…";
   $("bar").hidden = false;
 
-  const res = await chrome.runtime.sendMessage({ type: "INIT_DEVICE_MODEL" }).catch((e) => ({
-    ok: false, error: e?.message,
-  }));
+  const onProgress = (value) => {
+    const pct = Math.round((Number(value) || 0) * 100);
+    $("bar").querySelector("i").style.width = `${pct}%`;
+    $("model-status").textContent = `Downloading… ${pct}%`;
+  };
 
-  if (res?.ok) {
+  try {
+    const { app } = initFirebase();
+    const model = onDeviceModel(app);
+    await model.initializeDeviceModel(onProgress);
     $("bar").querySelector("i").style.width = "100%";
     await refreshModel();
-  } else {
-    $("model-status").textContent = res?.error || "Download failed";
+  } catch (err) {
+    $("model-status").textContent = err?.message || "Download failed";
     $("download").disabled = false;
   }
   await maybeFinish();
-});
-
-chrome.runtime.onMessage.addListener((msg) => {
-  if (msg?.type === "DEVICE_MODEL_PROGRESS" && typeof msg.progress === "number") {
-    const pct = Math.round(msg.progress * 100);
-    $("bar").hidden = false;
-    $("bar").querySelector("i").style.width = `${pct}%`;
-    $("model-status").textContent = `Downloading… ${pct}%`;
-  }
 });
 
 // Telemetry is opt-IN. The privacy policy says declining keeps full local

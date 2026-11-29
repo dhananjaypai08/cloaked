@@ -32,6 +32,12 @@ function signatureOf(result) {
   return result.kinds.sort().join(",") + "|" + result.fields.length;
 }
 
+/** Lock whatever is sensitive on the page right now. Safe to call repeatedly. */
+function relock() {
+  const current = detectSolicitation(document);
+  if (current.fields.length) interlock.engage(current.fields);
+}
+
 function releaseAndClear() {
   interlock.release();
   clearUI();
@@ -80,6 +86,14 @@ async function analyse(solicitation) {
     settled = true;
     clearTimeout(failOpen);
     apply(verdict);
+
+    // The cloud view runs AFTER enforcement, never on its path. It is
+    // requested from here rather than fired off in the service worker because
+    // an open message channel from a content script keeps that worker alive,
+    // and the cloud call takes far longer than its idle timeout.
+    if (verdict.tier >= TIER.INTERLOCK && !verdict.vetoed) {
+      requestSecondVantage({ ...verdict, solicitations: solicitation.kinds });
+    }
   } catch (err) {
     // Any error at all: release. A broken analyser must never block a page.
     console.debug("[cloaked] analysis failed, failing open:", err?.message);
@@ -90,6 +104,19 @@ async function analyse(solicitation) {
     }
   } finally {
     analysing = false;
+  }
+}
+
+/** Best effort, and slow: nothing downstream of here is on the enforcement path. */
+async function requestSecondVantage(localVerdict) {
+  try {
+    const res = await chrome.runtime.sendMessage({
+      type: "SECOND_VANTAGE",
+      payload: { url: location.href, host: HOST, verdict: localVerdict },
+    });
+    if (res?.ok && res.verdict) apply(res.verdict);
+  } catch (err) {
+    console.debug("[cloaked] second vantage unavailable:", err?.message);
   }
 }
 
@@ -113,11 +140,14 @@ function apply(verdict) {
 
   switch (verdict.tier) {
     case TIER.BLOCK:
-      // The service worker redirects to the interstitial. Keep fields locked
-      // until it does, in case the navigation is slow.
-      showInterlock({ ...verdict, host: verdict.host || HOST }, handlers);
-      break;
     case TIER.INTERLOCK:
+      // Re-engage before showing anything.
+      //
+      // An escalated verdict — the cloud view confirming cloaking — arrives
+      // long after the 3s fail-open has released the fields. Without this the
+      // overlay was drawn over fields the user could still type into and
+      // submit, which is the one outcome the interlock exists to prevent.
+      relock();
       showInterlock({ ...verdict, host: verdict.host || HOST }, handlers);
       break;
     case TIER.CAUTION:
@@ -146,6 +176,8 @@ function tick() {
 
 // The service worker can push a later verdict — the cloud second opinion, or a
 // threat-list entry that arrived after the page loaded.
+// A later verdict pushed from the service worker, such as a threat-list entry
+// that arrived after this page loaded.
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === "VERDICT_UPDATE" && msg.host === HOST) {
     settled = true;

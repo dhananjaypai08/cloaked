@@ -86,3 +86,32 @@ test("every fired signal carries a human-readable reason", () => {
     assert.ok(reason.length > 10, `reason too terse: ${reason}`);
   }
 });
+
+test("REGRESSION — a host the user trusts is not blocked by the denylist", () => {
+  // The bug: the denylist bracket was evaluated before the allowlist veto, and
+  // userTrusted is folded into the allowlist. So "proceed anyway" and "unlock
+  // for this site" wrote the choice to storage and then changed nothing,
+  // because the host was still on the denylist.
+  // NB: not a .test host — that is a private TLD and would be vetoed one
+  // bracket earlier, which would make this pass for the wrong reason.
+  const policy = { denylistHit: true, allowlist: ["phish.pages.dev"] };
+  const r = fuse({ host: "phish.pages.dev", solicitations: ["credential"], deterministic: [], policy });
+  assert.equal(r.tier, TIER.ALLOW);
+  assert.ok(r.vetoed);
+});
+
+test("a denylisted host the user has NOT trusted is still blocked", () => {
+  const r = fuse({
+    host: "phish.pages.dev", solicitations: ["credential"], deterministic: [],
+    policy: { denylistHit: true, allowlist: ["something.else.com"] },
+  });
+  assert.equal(r.tier, TIER.BLOCK);
+});
+
+test("a private host is never scored even when denylisted", () => {
+  const r = fuse({
+    host: "payroll", solicitations: ["credential"], deterministic: [],
+    policy: { denylistHit: true },
+  });
+  assert.equal(r.tier, TIER.ALLOW);
+});

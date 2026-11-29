@@ -15,7 +15,7 @@ import { getAuth, signInAnonymously } from "firebase/auth/web-extension";
 import { addDoc, collection, getDocs, getFirestore, limit, orderBy, query, serverTimestamp, where } from "firebase/firestore";
 import { fetchAndActivate, getRemoteConfig, getValue } from "firebase/remote-config";
 
-import { firebaseConfig, isConfigured } from "../shared/firebase-config.js";
+import { deviceAvailability } from "../shared/engine.js";
 import { PERCEPTION_JSON_SCHEMA, crawlerPrompt, parsePerception, perceptionPrompt } from "../shared/schema.js";
 
 // Injected at build time from .env.local; never committed.
@@ -24,16 +24,17 @@ const DEBUG_TOKEN = typeof __APPCHECK_DEBUG_TOKEN__ === "string" ? __APPCHECK_DE
 const MAX_IMAGE_EDGE = 768; // keeps the screenshot well inside the 9,216-token budget
 
 let state = {
-  ready: false, error: null, model: null, crawlerModel: null, brandModel: null,
-  deviceReady: false, db: null, auth: null, rc: null,
+  ready: false, error: null, fatal: false, model: null, crawlerModel: null,
+  brandModel: null, db: null, auth: null, rc: null,
 };
 
 function init() {
-  if (state.ready || state.error) return state;
-  if (!isConfigured()) {
-    state.error = "Firebase config not filled in — see SETUP.md step B2";
-    return state;
-  }
+  if (state.ready) return state;
+  // Only a missing config is permanent. Anything else may be transient — no
+  // network at startup, say — so a later call is allowed to try again rather
+  // than leaving the engine dead for the life of the document.
+  if (state.fatal) return state;
+  state.error = null;
   try {
     if (DEBUG_TOKEN) self.FIREBASE_APPCHECK_DEBUG_TOKEN = DEBUG_TOKEN;
 
@@ -121,6 +122,7 @@ function init() {
     state.ready = true;
   } catch (err) {
     state.error = err?.message || String(err);
+    if (/no Firebase config/i.test(state.error)) state.fatal = true;
   }
   return state;
 }
@@ -304,71 +306,52 @@ async function crawlerView({ url }) {
   }
 }
 
-/**
- * Starts the Gemini Nano download. Must be called from a real user gesture
- * while the model is absent, which is why the onboarding PAGE drives this and
- * not the offscreen document — an offscreen document can never be focused, so
- * it can never have user activation.
- */
-async function initializeDeviceModel(onProgress) {
-  const s = init();
-  if (!s.ready) return { ok: false, error: s.error };
-  try {
-    await s.model.initializeDeviceModel((v) => onProgress?.(v));
-    s.deviceReady = true;
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err?.message || String(err) };
-  }
-}
-
-async function deviceAvailability() {
-  try {
-    if (typeof LanguageModel === "undefined") return "unsupported";
-    return await LanguageModel.availability({
-      expectedInputs: [{ type: "text", languages: ["en"] }, { type: "image" }],
-      expectedOutputs: [{ type: "text", languages: ["en"] }],
-    });
-  } catch {
-    return "unsupported";
-  }
-}
-
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.target !== "offscreen") return;
 
   switch (msg.type) {
     case "PERCEIVE":
-      perceive(msg.payload).then(sendResponse);
+      perceive(msg.payload)
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
     case "CRAWLER_VIEW":
-      crawlerView(msg.payload).then(sendResponse);
+      crawlerView(msg.payload)
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
     case "BRAND_DOMAINS":
-      brandDomains(msg.payload).then(sendResponse);
+      brandDomains(msg.payload)
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
     case "REPORT_SIGHTING":
-      reportSighting(msg.payload).then(sendResponse);
+      reportSighting(msg.payload)
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
     case "SYNC_THREATS":
-      syncThreats(msg.payload).then(sendResponse);
+      syncThreats(msg.payload)
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
     case "FETCH_CONFIG":
-      fetchConfig().then(sendResponse);
-      return true;
-    case "INIT_DEVICE_MODEL":
-      initializeDeviceModel((progress) => {
-        chrome.runtime.sendMessage({ type: "DEVICE_MODEL_PROGRESS", progress }).catch(() => {});
-      }).then(sendResponse);
+      fetchConfig()
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
     case "DEVICE_AVAILABILITY":
-      deviceAvailability().then((availability) =>
-        sendResponse({ availability, engine: init().error ? "error" : "ready", error: init().error })
-      );
+      // Availability is a property of the browser, so it is answered even when
+      // the Firebase engine failed to start.
+      deviceAvailability()
+        .then((availability) => {
+          const s = init();
+          sendResponse({ ok: true, availability, engine: s.ready ? "ready" : "error", error: s.error });
+        })
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
     default:
       return false;
   }
 });
 
-chrome.runtime.sendMessage({ type: "OFFSCREEN_READY" }).catch(() => {});

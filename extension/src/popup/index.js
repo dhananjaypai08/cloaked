@@ -84,9 +84,14 @@ if (verdict?.inferenceSource === "ON_DEVICE") {
 
 if (verdict?.latencyMs != null) meta.append(plain(`${verdict.latencyMs} ms`));
 if (verdict?.score != null) meta.append(plain(`score ${verdict.score}`));
+if (verdict?.vantage?.signals?.length) meta.append(chip("cloud", "second vantage"));
+
+// The empty-state check has to come BEFORE the pack chip, which always
+// appends and so made this branch unreachable.
+if (!meta.childNodes.length) meta.append(plain("No analysis for this page."));
+
 meta.append(plain(`pack ${policy.packVersion}`));
 if (policy.killSwitch) meta.append(chip("off", "kill switch on"));
-if (!meta.childNodes.length) meta.append(plain("No analysis for this page."));
 
 $("setup").addEventListener("click", () => {
   chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });

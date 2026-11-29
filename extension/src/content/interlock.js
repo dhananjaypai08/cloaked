@@ -7,7 +7,9 @@
 //
 // It ALWAYS fails open: every path out of here releases the fields.
 
-const BLOCKED_EVENTS = ["keydown", "keypress", "beforeinput", "paste", "drop", "cut"];
+// "click" is here for file inputs: readOnly does nothing to them, so the file
+// picker would still open for the identity-document case.
+const BLOCKED_EVENTS = ["keydown", "keypress", "beforeinput", "paste", "drop", "cut", "click"];
 
 export class Interlock {
   constructor() {
@@ -23,6 +25,9 @@ export class Interlock {
     if (!this.engaged) return;
     const t = e.target;
     if (!t || !this.locked.has(t)) return;
+    // A click on anything but a file input is harmless and blocking it would
+    // stop the user focusing the field to read the warning.
+    if (e.type === "click" && (t.type || "").toLowerCase() !== "file") return;
     e.preventDefault();
     e.stopImmediatePropagation();
     this.onBlocked?.();
@@ -43,12 +48,14 @@ export class Interlock {
   }
 
   engage(fields) {
+    const added = [];
     for (const el of fields) {
       if (this.locked.has(el)) continue;
       this.locked.set(el, {
         readOnly: el.readOnly,
         ariaDisabled: el.getAttribute("aria-disabled"),
       });
+      added.push(el);
       try {
         el.readOnly = true;
         el.setAttribute("aria-disabled", "true");
@@ -56,7 +63,16 @@ export class Interlock {
       } catch { /* exotic element */ }
     }
 
-    if (this.engaged) return;
+    if (this.engaged) {
+      // Already engaged, but these fields are new — a single-page app can swap
+      // in a second credential form while the first lock is still up. Without
+      // this they were set readOnly once and the page could strip it back off
+      // unopposed.
+      for (const el of added) {
+        this._observer?.observe(el, { attributes: true, attributeFilter: ["readonly", "disabled"] });
+      }
+      return;
+    }
     this.engaged = true;
 
     for (const type of BLOCKED_EVENTS) {

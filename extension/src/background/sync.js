@@ -49,6 +49,17 @@ export async function applyRules(denylist) {
   const existing = await chrome.declarativeNetRequest.getDynamicRules();
   const removeRuleIds = existing.map((r) => r.id);
 
+  // A redirect rule needs host access for the host it matches, and host
+  // permissions here are optional and granted during onboarding. Before that
+  // grant the rules install without error and match nothing, so there is no
+  // point writing them yet — and every grant must re-run this.
+  const granted = await chrome.permissions.contains({ origins: ["<all_urls>"] }).catch(() => false);
+  if (!granted) {
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+    console.debug("[cloaked] navigation rules deferred until site access is granted");
+    return 0;
+  }
+
   const addRules = denylist.slice(0, MAX_RULES).map((entry, i) => {
     const host = typeof entry === "string" ? entry : entry.host;
     const reason = typeof entry === "string" ? "" : entry.evidence || "";
@@ -87,7 +98,11 @@ export async function sync(askOffscreen) {
   if (pack) {
     patch.packVersion = pack.version;
     if (Array.isArray(pack.allowlist)) patch.allowlist = pack.allowlist;
-    if (Array.isArray(pack.weights)) patch.weights = pack.weights;
+    // An object, not an array: weightOf() indexes this by signal id. The
+    // array check here silently no-opped every pack-supplied weight.
+    if (pack.weights && typeof pack.weights === "object" && !Array.isArray(pack.weights)) {
+      patch.weights = pack.weights;
+    }
     if (pack.thresholds) patch.thresholds = { ...policy.thresholds, ...pack.thresholds };
   }
 
@@ -111,11 +126,29 @@ export async function sync(askOffscreen) {
   patch.denylistDetail = Object.fromEntries(deduped.map((e) => [e.host, e.evidence]));
 
   await setPolicy(patch);
-  const ruleCount = await applyRules(deduped).catch(() => 0);
 
-  return { packVersion: patch.packVersion || policy.packVersion, blocked: deduped.length, rules: ruleCount };
+  // updateDynamicRules is atomic: one malformed host in 15,000 rejects the
+  // whole batch and leaves ZERO rules installed. Swallowing that made the
+  // first blocking layer fail silently, so the error is surfaced.
+  let ruleCount = 0;
+  let ruleError = null;
+  try {
+    ruleCount = await applyRules(deduped);
+  } catch (err) {
+    ruleError = err?.message || String(err);
+    console.warn("[cloaked] navigation rules not applied:", ruleError);
+  }
+
+  return {
+    packVersion: patch.packVersion || policy.packVersion,
+    blocked: deduped.length,
+    rules: ruleCount,
+    ruleError,
+  };
 }
 
 export function scheduleSync() {
-  chrome.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_PERIOD_MINUTES, when: Date.now() + 2000 });
+  // No `when` in the next 30 seconds: Chrome clamps anything below its minimum
+  // and warns. The first sync is run directly by the caller instead.
+  chrome.alarms.create(SYNC_ALARM, { periodInMinutes: SYNC_PERIOD_MINUTES });
 }

@@ -13,8 +13,26 @@ import { SYNC_ALARM, scheduleSync, sync } from "./sync.js";
 const OFFSCREEN_PATH = "offscreen.html";
 const PERCEPTION_TIMEOUT_MS = 2600; // inside the content script's 3 s fail-open
 
-// Per-tab verdicts, for the popup. Session-scoped; lost on suspend, which is fine.
-const verdicts = new Map();
+// Per-tab verdicts, for the popup.
+//
+// chrome.storage.session, not a Map: MV3 tears the worker down after ~30s
+// idle, which is almost always true by the time someone clicks the toolbar
+// icon. An in-memory Map made the popup say "Not analysed" for a page that
+// was analysed and might still be showing the interlock.
+const VERDICT_KEY = (tabId) => `verdict.${tabId}`;
+
+async function rememberVerdict(tabId, verdict) {
+  try { await chrome.storage.session.set({ [VERDICT_KEY(tabId)]: verdict }); } catch { /* quota */ }
+}
+
+async function recallVerdict(tabId) {
+  try {
+    const got = await chrome.storage.session.get(VERDICT_KEY(tabId));
+    return got[VERDICT_KEY(tabId)] || null;
+  } catch {
+    return null;
+  }
+}
 
 // One second-vantage run per host per session. The cloud call is the expensive
 // part and the answer does not change between tabs.
@@ -86,6 +104,12 @@ async function analyse(payload, sender) {
 
   const fusionPolicy = policyForFusion(policy, host);
 
+  // A host the user explicitly trusted is left alone, even if it is on the
+  // denylist — otherwise "proceed anyway" is recorded and then ignored.
+  if (policy.userTrusted.includes(host)) {
+    return { tier: TIER.ALLOW, score: 0, reasons: [], fired: [], host, vetoed: true };
+  }
+
   // A denylist hit needs no model.
   if (fusionPolicy.denylistHit) {
     const verdict = fuse({
@@ -155,20 +179,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       analyse(msg.payload, sender)
         .then(async (verdict) => {
           if (sender?.tab?.id != null) {
-            verdicts.set(sender.tab.id, { ...verdict, url: msg.payload.url, at: Date.now() });
+            await rememberVerdict(sender.tab.id, { ...verdict, url: msg.payload.url, at: Date.now() });
             updateBadge(sender.tab.id, verdict.tier);
-
-            // Enforcement already happened locally. The cloud view runs after,
-            // off the enforcement path, and can only raise the tier.
-            if (verdict.tier >= TIER.INTERLOCK && !verdict.vetoed) {
-              const policy = await getPolicy();
-              if (!policy.killSwitch) {
-                runSecondVantage({
-                  tabId: sender.tab.id, url: msg.payload.url,
-                  host: verdict.host, verdict, policy,
-                });
-              }
-            }
           }
           sendResponse(verdict);
         })
@@ -178,20 +190,37 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
       return true;
 
+    // Requested by the content script AFTER it has applied the local verdict.
+    // Driving it from there rather than firing it off here is deliberate: an
+    // open message channel from a content script keeps the service worker
+    // alive, and the cloud call takes far longer than the worker's idle
+    // timeout. Fired off in the background it was routinely killed mid-flight,
+    // losing both the escalation and the sighting.
+    case "SECOND_VANTAGE":
+      secondVantage(msg.payload, sender)
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+      return true;
+
     case "TRUST_HOST":
-      trustHost(msg.host).then(() => sendResponse({ ok: true }));
+      trustHost(msg.host)
+        .then(() => dropRuleFor(msg.host))
+        .then(() => sendResponse({ ok: true }))
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
 
     case "GET_TAB_VERDICT":
-      sendResponse(verdicts.get(msg.tabId) || null);
-      return false;
-
-    case "DEVICE_STATUS":
-      askOffscreen("DEVICE_AVAILABILITY", {}, 4000).then(sendResponse);
+      recallVerdict(msg.tabId)
+        .then(sendResponse)
+        .catch(() => sendResponse(null));
       return true;
 
-    case "INIT_DEVICE_MODEL":
-      askOffscreen("INIT_DEVICE_MODEL", {}, 600000).then(sendResponse);
+    case "DEVICE_STATUS":
+      // Every path here must answer. Returning true without responding holds
+      // the channel open forever, and the caller hangs rather than failing.
+      askOffscreen("DEVICE_AVAILABILITY", {}, 4000)
+        .then(sendResponse)
+        .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
       return true;
 
     default:
@@ -211,16 +240,31 @@ function updateBadge(tabId, tier) {
   chrome.action.setBadgeBackgroundColor({ tabId, color: b.color }).catch(() => {});
 }
 
-chrome.tabs.onRemoved.addListener((tabId) => verdicts.delete(tabId));
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.session.remove(VERDICT_KEY(tabId)).catch(() => {});
+});
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "install") {
     chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
   }
   scheduleSync();
+  sync(askOffscreen).catch(() => {});
 });
 
-chrome.runtime.onStartup.addListener(scheduleSync);
+chrome.runtime.onStartup.addListener(() => {
+  scheduleSync();
+  sync(askOffscreen).catch(() => {});
+});
+
+// Granting site access is what makes redirect rules able to match, so the
+// rules have to be written again the moment it happens.
+chrome.permissions.onAdded.addListener(() => {
+  denylistCache = null;
+  sync(askOffscreen)
+    .then((r) => console.debug("[cloaked] synced after permission grant", r))
+    .catch((e) => console.debug("[cloaked] post-grant sync failed:", e?.message));
+});
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name !== SYNC_ALARM) return;
@@ -232,6 +276,17 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // Second layer of navigation blocking. The hottest hosts are handled by
 // declarativeNetRequest before any content loads; this catches everything past
 // the 4,500-rule ceiling.
+// The denylist is 15,000 entries. Deserialising it and rebuilding a Set on
+// every top-level navigation is wasted work on the critical path, so it is
+// cached in worker scope and invalidated by pack version.
+let denylistCache = null;
+
+async function denylistSet(policy) {
+  if (denylistCache?.version === policy.packVersion) return denylistCache.set;
+  denylistCache = { version: policy.packVersion, set: new Set(policy.denylist) };
+  return denylistCache.set;
+}
+
 chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   if (details.frameId !== 0) return;
   let host;
@@ -241,7 +296,7 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
   const policy = await getPolicy();
   if (policy.killSwitch) return;
   if (policy.userTrusted.includes(host)) return;
-  if (!policy.denylist.includes(host)) return;
+  if (!(await denylistSet(policy)).has(host)) return;
 
   const reason = policy.denylistDetail?.[host] || "";
   const target = chrome.runtime.getURL(
@@ -255,105 +310,127 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
 
 /**
  * Ask the cloud what a scanner is served at the same URL, and whether the brand
- * the page claims actually owns this domain. Runs AFTER the local verdict and
- * never blocks it: enforcement already happened on-device.
+ * the page claims actually owns this domain.
+ *
+ * Returns the updated verdict to the CALLER (the content script), which is what
+ * keeps the service worker alive for the duration and what lets the caller
+ * re-engage the interlock if the tier went up.
  */
-async function runSecondVantage({ tabId, url, host, verdict, policy }) {
-  if (vantageRuns.has(host)) return;
-  vantageRuns.set(host, true);
+async function secondVantage({ url, host, verdict }, sender) {
+  const tabId = sender?.tab?.id;
+  const policy = await getPolicy();
 
+  if (policy.killSwitch) return { ok: false, error: "kill switch" };
+  if (policy.userTrusted.includes(host)) return { ok: false, error: "host trusted by user" };
+  if (isPrivateHost(host)) return { ok: false, error: "private host" };
+
+  const cached = vantageRuns.get(host);
+  if (cached) return cached;
+
+  // Strip the query string before it leaves the device. It carries the
+  // victim's address in targeted kits, and the path alone is enough for the
+  // crawler to be served the same content.
+  let probeUrl = url;
   try {
-    // Strip the query string before it leaves the device. It carries the
-    // victim's address in targeted kits, and the path alone is enough for the
-    // crawler to be served the same content.
-    let probeUrl = url;
-    try {
-      const u = new URL(url);
-      u.search = "";
-      u.hash = "";
-      probeUrl = u.toString();
-    } catch { /* keep as-is */ }
+    const u = new URL(url);
+    u.search = "";
+    u.hash = "";
+    probeUrl = u.toString();
+  } catch { /* keep as-is */ }
 
-    const [cloud, brand] = await Promise.all([
-      askOffscreen("CRAWLER_VIEW", { url: probeUrl }, 25000),
-      verdict.perception?.claimed_entity
-        ? askOffscreen("BRAND_DOMAINS", { entity: verdict.perception.claimed_entity }, 20000)
-        : Promise.resolve({ ok: true, domains: [] }),
-    ]);
+  const [cloud, brand] = await Promise.all([
+    askOffscreen("CRAWLER_VIEW", { url: probeUrl }, 25000).catch((e) => ({ ok: false, error: e?.message })),
+    verdict?.perception?.claimed_entity
+      ? askOffscreen("BRAND_DOMAINS", { entity: verdict.perception.claimed_entity }, 20000).catch(() => ({ ok: false, domains: [] }))
+      : Promise.resolve({ ok: true, domains: [] }),
+  ]);
 
-    const comparison = compareVantages({
-      host,
-      deviceView: verdict.perception,
-      cloudView: cloud?.ok ? cloud.perception : null,
-      retrieved: cloud?.retrieved,
-      officialDomains: brand?.domains || [],
-    });
+  const comparison = compareVantages({
+    host,
+    deviceView: verdict?.perception,
+    cloudView: cloud?.ok ? cloud.perception : null,
+    retrieved: cloud?.retrieved,
+    officialDomains: brand?.domains || [],
+  });
 
-    let updated = verdict;
-    if (comparison.signals.length) {
-      const fusionPolicy = policyForFusion(policy, host);
-      updated = {
-        ...fuse({
-          host,
-          solicitations: verdict.fired?.length ? ["credential"] : [],
-          deterministic: [...(verdict.fired || []).map((f) => f.id), ...comparison.signals],
-          perception: verdict.perception,
-          policy: fusionPolicy,
-        }),
+  let updated = null;
+  if (comparison.signals.length) {
+    const fusionPolicy = policyForFusion(policy, host);
+    updated = {
+      ...fuse({
         host,
+        solicitations: verdict.solicitations?.length ? verdict.solicitations : ["credential"],
+        deterministic: [...(verdict.fired || []).map((f) => f.id), ...comparison.signals],
         perception: verdict.perception,
-        inferenceSource: verdict.inferenceSource,
-        latencyMs: verdict.latencyMs,
-        vantage: comparison,
-      };
+        policy: fusionPolicy,
+      }),
+      host,
+      perception: verdict.perception,
+      inferenceSource: verdict.inferenceSource,
+      latencyMs: verdict.latencyMs,
+      vantage: comparison,
+    };
 
-      verdicts.set(tabId, { ...updated, url, at: Date.now() });
+    if (tabId != null) {
+      await rememberVerdict(tabId, { ...updated, url, at: Date.now() });
       updateBadge(tabId, updated.tier);
-      chrome.tabs.sendMessage(tabId, { type: "VERDICT_UPDATE", host, verdict: updated }).catch(() => {});
     }
+  }
 
-    if (policy.telemetryEnabled) {
-      await askOffscreen("REPORT_SIGHTING", {
-        sighting: {
-          host,
-          // The PATH is sent, the query string and fragment are not.
-          //
-          // The adjudicator has to fetch the page it is adjudicating. A hash
-          // cannot be fetched, and probing the host root would adjudicate a
-          // different page — for most phishing URLs, a page that does not
-          // exist or a harmless landing page, which would read as cloaking.
-          //
-          // The trade-off is deliberate and bounded: a sighting is only ever
-          // emitted for a page that already reached interlock, so this is the
-          // path of a suspected credential-harvesting page, not of ordinary
-          // browsing. The query string is where a targeted kit carries the
-          // victim's address, and it never leaves the device.
-          path: safePath(url),
-          path_hash: await hashPath(url),
-          signals: (verdict.fired || []).map((f) => f.id),
-          local_score: verdict.score,
-          tier: updated.tier,
-          device_view: verdict.perception || null,
-          cloud_view: cloud?.ok ? cloud.perception : null,
-          cloud_retrieval: cloud?.retrieved || null,
-          claimed_entity: verdict.perception?.claimed_entity || null,
-          official_domains: brand?.domains || [],
-          vantage_signals: comparison.signals,
-          inference_source: verdict.inferenceSource || null,
-          pack_version: policy.packVersion,
-          vantage: {
-            country: null,
-            device_class: "desktop",
-            arrival_type: "unknown",
-          },
-        },
-      }, 15000);
+  if (policy.telemetryEnabled) {
+    await askOffscreen("REPORT_SIGHTING", {
+      sighting: {
+        host,
+        // The PATH is sent, the query string and fragment are not.
+        //
+        // The adjudicator has to fetch the page it is adjudicating. A hash
+        // cannot be fetched, and probing the host root would adjudicate a
+        // different page — for most phishing URLs, a page that does not exist
+        // or a harmless landing page, which would read as cloaking.
+        //
+        // The trade-off is bounded: a sighting is only ever emitted for a page
+        // that already reached interlock, and the query string — where a
+        // targeted kit carries the victim's address — never leaves the device.
+        path: safePath(url),
+        path_hash: await hashPath(url),
+        signals: (verdict.fired || []).map((f) => f.id),
+        local_score: verdict.score,
+        tier: (updated || verdict).tier,
+        device_view: verdict.perception || null,
+        cloud_view: cloud?.ok ? cloud.perception : null,
+        cloud_retrieval: cloud?.retrieved || null,
+        claimed_entity: verdict.perception?.claimed_entity || null,
+        official_domains: brand?.domains || [],
+        vantage_signals: comparison.signals,
+        inference_source: verdict.inferenceSource || null,
+        pack_version: policy.packVersion,
+        vantage: { country: null, device_class: "desktop", arrival_type: "unknown" },
+      },
+    }, 15000).catch(() => {});
+  }
+
+  const result = { ok: true, verdict: updated, comparison };
+  vantageRuns.set(host, result);
+  setTimeout(() => vantageRuns.delete(host), 10 * 60 * 1000);
+  return result;
+}
+
+/**
+ * Remove the redirect rule for a host the user has chosen to trust.
+ * Without this, "proceed anyway" writes the choice to storage and the still
+ * installed rule bounces the navigation straight back to the interstitial.
+ */
+async function dropRuleFor(host) {
+  try {
+    const rules = await chrome.declarativeNetRequest.getDynamicRules();
+    const ids = rules
+      .filter((r) => r.condition?.urlFilter === `||${host}^`)
+      .map((r) => r.id);
+    if (ids.length) {
+      await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: ids });
     }
   } catch (err) {
-    console.debug("[cloaked] second vantage failed:", err?.message);
-  } finally {
-    // Allow a retry later in the session, but not immediately.
-    setTimeout(() => vantageRuns.delete(host), 10 * 60 * 1000);
+    console.debug("[cloaked] could not drop rule for", host, err?.message);
   }
 }
 

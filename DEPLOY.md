@@ -94,11 +94,16 @@ The `?e=` parameter pre-fills the victim's address, the way a targeted kit
 does. It is dropped before the URL leaves the device, which is correct — the
 cloaking behaviour does not depend on it.
 
-Set your own token rather than keeping the default:
+Set your own token rather than keeping the default. Firebase reads
+`functions/.env` at deploy time, and that file is gitignored:
 
 ```bash
-npx --yes firebase-tools functions:secrets:set FIXTURE_TOKEN
+cp functions/.env.example functions/.env
 ```
+
+Then edit `FIXTURE_TOKEN` in `functions/.env` and redeploy. (Not
+`functions:secrets:set` — a secret has to be declared in the function
+definition, and a demo token does not need Secret Manager.)
 
 It also logs what every client sent to the `fixture_hits` collection, which is
 how we find out what Gemini's URL context fetcher looks like from the server

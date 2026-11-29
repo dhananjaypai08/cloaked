@@ -69,7 +69,25 @@ export function fuse(input) {
       label: SIGNALS[id].label,
     }));
 
-  // Hard bracket 1: a denylist hit blocks, full stop.
+  // Hard bracket 1: never score a host we must not report. An intranet portal
+  // is not a threat.
+  if (isPrivateHost(host)) {
+    return { tier: TIER.ALLOW, score: 0, floor: 0, fired: [], reasons: [], vetoed: true };
+  }
+
+  // Hard bracket 2: the allowlist veto, which includes hosts the user has
+  // explicitly chosen to trust.
+  //
+  // This runs BEFORE the denylist. It has to: a user who clicks "proceed
+  // anyway" or "unlock for this site" is almost always acting on a denylisted
+  // host, and if the denylist were checked first their choice would be
+  // recorded in storage and then ignored on every subsequent page load.
+  const allowlist = policy.allowlist instanceof Set ? policy.allowlist : new Set(policy.allowlist || []);
+  if (allowlist.has(host)) {
+    return { tier: TIER.ALLOW, score: 0, floor: 0, fired: [], reasons: [], vetoed: true };
+  }
+
+  // Hard bracket 3: a denylist hit blocks, full stop.
   if (policy.denylistHit) {
     const fired = describe(["F_DENYLIST_HIT", ...(input.deterministic || [])]);
     return {
@@ -82,16 +100,6 @@ export function fuse(input) {
     };
   }
 
-  // Never score a host we must not report. An intranet portal is not a threat.
-  if (isPrivateHost(host)) {
-    return { tier: TIER.ALLOW, score: 0, floor: 0, fired: [], reasons: [], vetoed: true };
-  }
-
-  // Hard bracket 2: allowlist veto for established and user-trusted hosts.
-  const allowlist = policy.allowlist instanceof Set ? policy.allowlist : new Set(policy.allowlist || []);
-  if (allowlist.has(host)) {
-    return { tier: TIER.ALLOW, score: 0, floor: 0, fired: [], reasons: [], vetoed: true };
-  }
 
   // Nothing sensitive is being asked for: nothing to enforce.
   if (!input.solicitations || input.solicitations.length === 0) {
