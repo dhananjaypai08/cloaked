@@ -2,14 +2,14 @@
 // cloud observer, so "what a scanner is served" means the same thing in both.
 
 import { initializeApp } from "firebase/app";
-import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
 import { getAuth, signInAnonymously } from "firebase/auth";
 import { collection, getFirestore, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 
 import { firebaseConfig, isConfigured } from "../../extension/src/shared/firebase-config.js";
 import { crawlerPrompt, parsePerception } from "../../extension/src/shared/schema.js";
-import { RECAPTCHA_SITE_KEY } from "./config.js";
+import { APPCHECK_DEBUG_TOKEN, RECAPTCHA_SITE_KEY } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -44,15 +44,30 @@ if (!isConfigured()) {
 const app = initializeApp(firebaseConfig);
 
 // Unlike the extension, a web page may load the reCAPTCHA script, so the
-// console uses the real attestation provider. MV3 forbids remote code, which
-// is why the extension uses a debug token instead.
+// console uses the real attestation provider when one is configured. MV3
+// forbids remote code, which is why the extension always uses a debug token.
 if (RECAPTCHA_SITE_KEY !== "REPLACE_ME") {
   initializeAppCheck(app, {
     provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
     isTokenAutoRefreshEnabled: true,
   });
+} else if (APPCHECK_DEBUG_TOKEN) {
+  // No production key yet. App Check is enforced for AI Logic, so without a
+  // token the link checker would simply fail — fall back to the debug token,
+  // which the hackathon rules accept for submissions.
+  //
+  // This is a pre-production arrangement and is visible in the bundle. Set a
+  // reCAPTCHA key (SETUP.md B7b) before this is anything but a demo.
+  self.FIREBASE_APPCHECK_DEBUG_TOKEN = APPCHECK_DEBUG_TOKEN;
+  initializeAppCheck(app, {
+    provider: new CustomProvider({
+      getToken: () => Promise.resolve({ token: "", expireTimeMillis: Date.now() + 3_600_000 }),
+    }),
+    isTokenAutoRefreshEnabled: true,
+  });
+  console.warn("Using an App Check DEBUG token. Set a reCAPTCHA key before real use — SETUP.md B7b.");
 } else {
-  console.warn("No reCAPTCHA key set — see SETUP.md step B7b. App Check will reject requests.");
+  console.warn("No App Check provider configured — AI Logic requests will be rejected. See SETUP.md B7.");
 }
 
 const auth = getAuth(app);

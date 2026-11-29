@@ -19,6 +19,7 @@ await esbuild.build({
     "process.env.NODE_ENV": '"production"',
     __FIREBASE_CONFIG__: firebaseConfigDefine(),
     __RECAPTCHA_SITE_KEY__: JSON.stringify(envLocal("RECAPTCHA_SITE_KEY")),
+    __APPCHECK_DEBUG_TOKEN__: JSON.stringify(envLocal("VITE_APPCHECK_DEBUG_TOKEN") || envLocal("APPCHECK_DEBUG_TOKEN")),
   },
 });
 
