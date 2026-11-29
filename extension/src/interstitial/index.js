@@ -10,7 +10,10 @@ if (blockedHost && !reasons.length) reasons.push("Listed on the shared threat li
 
 let host = "";
 try { host = new URL(blockedUrl).hostname; } catch { host = blockedUrl; }
-$("host").textContent = host;
+
+// With no host there is nothing to name, and an empty chip reads as a bug.
+if (host) $("host").textContent = host;
+else $("host").remove();
 
 if (reasons.length) {
   $("lede").textContent = "Cloaked stopped it before it loaded. Here is what it matched:";

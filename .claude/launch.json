@@ -4,8 +4,28 @@
     {
       "name": "console",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["--yes", "serve", "--no-clipboard", "--listen", "4321", "console/dist"],
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "--no-clipboard",
+        "--listen",
+        "4321",
+        "console/dist"
+      ],
       "port": 4321
+    },
+    {
+      "name": "extension-pages",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "--no-clipboard",
+        "--listen",
+        "4322",
+        "dist"
+      ],
+      "port": 4322
     }
   ]
 }

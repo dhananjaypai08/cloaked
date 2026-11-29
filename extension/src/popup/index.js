@@ -27,8 +27,25 @@ function plain(text) {
   return s;
 }
 
-const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-const policy = await getPolicy();
+// Everything below runs at the top level of a module. If any of it throws the
+// popup would sit on "Checking…" forever with no clue why, so failures are
+// shown rather than swallowed.
+function fail(message) {
+  $("tier").textContent = "Cloaked could not read this tab";
+  $("dot").className = "dot idle";
+  const meta = $("meta");
+  meta.replaceChildren();
+  meta.append(plain(message));
+}
+
+let tab, policy;
+try {
+  [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  policy = await getPolicy();
+} catch (err) {
+  fail(String(err?.message || err));
+  throw err;
+}
 
 let host = "";
 try { host = new URL(tab.url).hostname; } catch { /* chrome:// page */ }
