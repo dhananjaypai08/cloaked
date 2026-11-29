@@ -1,0 +1,13 @@
+# Cloudflare Workers. Free tier, no payment card required.
+#
+#   npx --yes wrangler@4 deploy
+#
+# Set the token (optional; it defaults to buildhybridai):
+#   npx --yes wrangler@4 secret put FIXTURE_TOKEN
+#
+# Watch what every client sends, which is how spike A gets answered:
+#   npx --yes wrangler@4 tail
+name = "cloaked-fixture"
+main = "index.js"
+compatibility_date = "2026-01-01"
+workers_dev = true

@@ -1,0 +1,34 @@
+name: Adjudicate sightings
+
+# The adjudicator runs here rather than in Cloud Functions because Functions
+# needs a Blaze billing account. The trust property is the same: this runs
+# where no client can reach it, with an Admin SDK credential that bypasses the
+# security rules, and it gathers its own evidence rather than believing what a
+# device reported. The only loss is latency — polling instead of a trigger.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: adjudicate
+  cancel-in-progress: false
+
+jobs:
+  adjudicate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install --no-audit --no-fund
+      - name: Adjudicate
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "FIREBASE_SERVICE_ACCOUNT secret is not set — see DEPLOY.md"
+            exit 1
+          fi
+          node scripts/adjudicate-run.mjs

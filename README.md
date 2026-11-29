@@ -99,6 +99,21 @@ another device's enforcement path without server-side corroboration.**
 | Prompt injection from the page | Monotonic fusion, schema-constrained output, injection flag as its own signal. |
 | SSRF through the adjudicator | Private hosts refused before *and after* every redirect — the cloud metadata endpoint is one hop away. |
 
+## Running without a billing account
+
+Cloud Functions require Firebase's paid plan. Everything that makes this
+project what it is does not: on-device inference, the cloud observer through
+AI Logic, Firestore, Auth, Remote Config, App Check, Hosting and the threat
+pack all run on the free tier.
+
+So the two server-side pieces have a second home. The adjudicator runs as a
+scheduled GitHub Actions job, and the demo fixture as a Cloudflare Worker.
+The trust model is unchanged — the adjudicator still runs where no client can
+reach it, still holds a credential that bypasses the security rules, and still
+gathers its own evidence instead of believing what a device reported. It polls
+rather than being triggered, so entries appear within minutes instead of
+seconds. See [DEPLOY.md](DEPLOY.md).
+
 ## Run it
 
 ```bash

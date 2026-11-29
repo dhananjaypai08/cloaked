@@ -1,7 +1,88 @@
 # Deploy
 
-Everything below needs `firebase login`, which opens a browser, so it has to be
-run by you at least once. After that `npm run deploy` repeats the whole thing.
+There are two paths, and the second needs no payment card.
+
+| | Needs Blaze | What runs where |
+|---|---|---|
+| **A — all Firebase** | yes | Cloud Functions host the adjudicator and the fixture |
+| **B — no billing** | no | Adjudicator in GitHub Actions, fixture on Cloudflare Workers |
+
+Everything else — the extension, on-device inference, the cloud observer
+through AI Logic, Firestore, Auth, Remote Config, App Check, Hosting and the
+threat pack — runs identically on either, and on the Spark free tier.
+
+Path B is not a lesser version of the trust model. The adjudicator still runs
+where no client can reach it, with an Admin SDK credential that bypasses the
+security rules, and it still gathers its own evidence rather than believing
+what a device reported. The only difference is latency: it polls on a schedule
+instead of firing on a Firestore trigger.
+
+---
+
+# Path B — no billing account
+
+## 1. The console and the pack
+
+```bash
+npx --yes firebase-tools login
+```
+
+```bash
+npm run pack && npm run console:build && npx --yes firebase-tools deploy --only hosting:console,firestore
+```
+
+## 2. The fixture, on Cloudflare Workers
+
+Free, and no payment card. See [fixture/worker/README.md](fixture/worker/README.md).
+
+```bash
+cd fixture/worker && npx --yes wrangler@4 deploy
+```
+
+The demo URL is then
+`https://cloaked-fixture.<your-subdomain>.workers.dev/fixture/buildhybridai/?e=you@example.com`.
+
+## 3. The adjudicator, in GitHub Actions
+
+Create a service account key — this works on Spark:
+
+```bash
+open "https://console.firebase.google.com/project/cloaked-98efd/settings/serviceaccounts/adminsdk"
+```
+
+Click **Generate new private key**. Then add the whole JSON file as a
+repository secret named `FIREBASE_SERVICE_ACCOUNT`:
+
+```bash
+gh secret set FIREBASE_SERVICE_ACCOUNT < ~/Downloads/cloaked-98efd-firebase-adminsdk.json
+```
+
+Never commit that file. It is a real credential, unlike the Firebase web
+config, and it bypasses every security rule.
+
+Run it once by hand to check:
+
+```bash
+gh workflow run adjudicate.yml
+```
+
+Or locally, without writing anything:
+
+```bash
+GOOGLE_APPLICATION_CREDENTIALS=~/Downloads/cloaked-98efd-firebase-adminsdk.json npm run adjudicate:dry
+```
+
+## 4. Smoke test
+
+```bash
+npm run smoke -- --fixture cloaked-fixture.<your-subdomain>.workers.dev
+```
+
+---
+
+# Path A — all Firebase
+
+Everything below needs `firebase login`. After that `npm run deploy` repeats it.
 
 Prerequisites: Part B of [SETUP.md](SETUP.md), in particular **B3** (Blaze, for
 Cloud Functions) and **B9** (the Cloud Build IAM role, without which the first
