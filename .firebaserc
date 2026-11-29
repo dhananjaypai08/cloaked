@@ -1,0 +1,18 @@
+{
+  "projects": {
+    "default": "cloaked-98efd"
+  },
+  "targets": {
+    "cloaked-98efd": {
+      "hosting": {
+        "console": [
+          "cloaked-98efd"
+        ],
+        "fixture": [
+          "cloaked-fixture"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
