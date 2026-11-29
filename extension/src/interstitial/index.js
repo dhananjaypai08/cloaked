@@ -3,8 +3,10 @@
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const blockedUrl = params.get("u") || "";
+const blockedHost = params.get("h") || "";
+const blockedUrl = params.get("u") || (blockedHost ? `https://${blockedHost}/` : "");
 const reasons = (params.get("r") || "").split("|").filter(Boolean);
+if (blockedHost && !reasons.length) reasons.push("Listed on the shared threat list");
 
 let host = "";
 try { host = new URL(blockedUrl).hostname; } catch { host = blockedUrl; }

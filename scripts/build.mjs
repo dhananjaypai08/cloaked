@@ -2,22 +2,11 @@
 // esbuild only: no framework plugins, no remotely hosted code (MV3 forbids it).
 import * as esbuild from "esbuild";
 import { cp, mkdir, rm } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { envLocal, firebaseConfigDefine } from "./env.mjs";
 
-// App Check debug token comes from .env.local, which is gitignored. The rules
-// forbid secrets in the repo, and Firebase says to treat a leaked debug token
-// as compromised.
-function envLocal(key) {
-  try {
-    const line = readFileSync(".env.local", "utf8")
-      .split("\n")
-      .find((l) => l.trim().startsWith(key + "="));
-    return line ? line.slice(line.indexOf("=") + 1).trim().replace(/^["']|["']$/g, "") : "";
-  } catch {
-    return "";
-  }
-}
 const APPCHECK_DEBUG_TOKEN = envLocal("VITE_APPCHECK_DEBUG_TOKEN") || envLocal("APPCHECK_DEBUG_TOKEN");
+const FIREBASE_CONFIG = firebaseConfigDefine();
 if (!APPCHECK_DEBUG_TOKEN) {
   console.warn("no App Check debug token in .env.local — cloud calls will be rejected (see SETUP.md B7a)");
 }
@@ -59,6 +48,7 @@ for (const e of entries) {
     define: {
       "process.env.NODE_ENV": watch ? '"development"' : '"production"',
       __APPCHECK_DEBUG_TOKEN__: JSON.stringify(APPCHECK_DEBUG_TOKEN),
+      __FIREBASE_CONFIG__: FIREBASE_CONFIG,
     },
   };
   if (watch) {

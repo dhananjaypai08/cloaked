@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloaked — evasive phishing defence</title>
+<meta name="description" content="On-device Gemini Nano sees what a phishing page shows the victim. Cloud Gemini sees what it shows the scanner. The difference is the detection.">
+<link rel="icon" href="icons/icon-128.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap navrow">
+    <a class="brand" href="#top"><img src="icons/icon-128.png" alt=""><b>Cloaked</b></a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#board">Threat board</a>
+      <a href="#check">Check a link</a>
+      <a href="#privacy">Privacy</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<section class="hero wrap" id="top">
+  <p class="eyebrow">Built for #BuildHybridAI with Firebase AI Logic</p>
+  <h1>Phishing pages hide from scanners.<br>They cannot hide from the browser that is about to type the password.</h1>
+  <p class="lede">Cloaked judges the page you are actually looking at, on your own
+    device, the moment it asks for credentials — then asks the cloud what a
+    scanner is served at the same URL. The gap between those two views is the
+    detection.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/dhananjaypai08/cloaked#run-it">Install the extension</a>
+    <a class="btn ghost" href="https://github.com/dhananjaypai08/cloaked">Source on GitHub</a>
+  </div>
+</section>
+
+<section class="wrap" id="how">
+  <h2>Two observers, one URL</h2>
+  <p class="sub">Most hybrid apps use the cloud as a fallback for the same job.
+     Here the two sides are different observers, and neither half detects
+     cloaking alone.</p>
+  <div class="grid2">
+    <article class="card obs device">
+      <div class="badge device">on-device · Gemini Nano</div>
+      <h3>What the victim is shown</h3>
+      <p>A screenshot and a DOM digest are classified locally. The page never
+         leaves the machine — which matters, because judging a page means
+         looking at whatever the user happens to be on.</p>
+      <ul class="ticks">
+        <li>Sees the page as rendered for this visitor</li>
+        <li>Cannot see what anyone else is served</li>
+      </ul>
+    </article>
+    <article class="card obs cloud">
+      <div class="badge cloud">cloud · Gemini + URL context</div>
+      <h3>What a scanner is shown</h3>
+      <p>The same URL, fetched from outside, filling the same schema. Paired
+         with Search grounding so it is a live fetch rather than an index
+         cache.</p>
+      <ul class="ticks">
+        <li>Sees what an automated client is served</li>
+        <li>Cannot see the victim's rendered page</li>
+      </ul>
+    </article>
+  </div>
+  <div class="callout">
+    <b>The signal.</b> Your browser is asked for a password; a crawler at the
+    same address is served a decoy. That difference is the thing a blocklist
+    structurally cannot observe.
+  </div>
+</section>
+
+<section class="wrap" id="board">
+  <div class="rowhead">
+    <h2>Live threat board</h2>
+    <span class="pill" id="board-state">connecting…</span>
+  </div>
+  <p class="sub">Written by the adjudicator, never by a device. A sighting from a
+     browser only triggers a server-side check; it never becomes a verdict on
+     its own.</p>
+  <div class="stats" id="stats"></div>
+  <div class="card tablewrap">
+    <table id="threats">
+      <thead><tr><th>Host</th><th>Class</th><th>Evidence</th><th>Age</th></tr></thead>
+      <tbody id="threat-rows"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="wrap" id="check">
+  <h2>Check a link</h2>
+  <p class="sub">Runs the cloud observer only — what an automated client is
+     served at that URL. The on-device half needs the extension.</p>
+  <form class="card checkbox" id="check-form">
+    <input type="url" id="check-url" placeholder="https://example.com/sign-in" required>
+    <button class="btn primary" type="submit" id="check-btn">Check</button>
+  </form>
+  <div id="check-result"></div>
+</section>
+
+<section class="wrap" id="privacy">
+  <h2>Privacy</h2>
+  <div class="grid2">
+    <div class="card pad">
+      <h3>Never leaves your device</h3>
+      <ul class="ticks">
+        <li>Screenshots and page content</li>
+        <li>Any page that asks for nothing sensitive — not analysed, not logged</li>
+        <li>Your IP address — never written to any collection</li>
+      </ul>
+    </div>
+    <div class="card pad">
+      <h3>Sent, only when a page is flagged</h3>
+      <ul class="ticks">
+        <li>The host, because that is what other devices must match</li>
+        <li>A hash of the path; the query string is dropped before hashing</li>
+        <li>Which signals fired, and coarse context</li>
+      </ul>
+    </div>
+  </div>
+  <p class="fine">Telemetry is off until you turn it on at onboarding. Declining
+    keeps full local protection. Sightings are kept for 30 days. Your browser is
+    never used as a crawler: a sighting only ever records a page you visited
+    yourself.</p>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>Cloaked · Apache-2.0 · <a href="https://github.com/dhananjaypai08/cloaked">GitHub</a></p>
+  <p class="fine">A hackathon project, not a commercial security product.</p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -12,7 +12,7 @@ import { initializeApp } from "firebase/app";
 import { CustomProvider, initializeAppCheck } from "firebase/app-check";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
 import { getAuth, signInAnonymously } from "firebase/auth/web-extension";
-import { addDoc, collection, getFirestore, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, getDocs, getFirestore, limit, orderBy, query, serverTimestamp, where } from "firebase/firestore";
 
 import { firebaseConfig, isConfigured } from "../shared/firebase-config.js";
 import { PERCEPTION_JSON_SCHEMA, crawlerPrompt, parsePerception, perceptionPrompt } from "../shared/schema.js";
@@ -210,6 +210,31 @@ async function reportSighting({ sighting }) {
   }
 }
 
+/** Pull threats the adjudicator has written since the last sync. */
+async function syncThreats({ since }) {
+  const s = init();
+  if (!s.ready) return { ok: false, error: s.error, threats: [] };
+  try {
+    if (!s.auth.currentUser) await signInAnonymously(s.auth);
+    const constraints = [orderBy("updated_at", "desc"), limit(500)];
+    if (since) constraints.unshift(where("updated_at", ">", new Date(since)));
+    const snap = await getDocs(query(collection(s.db, "threats"), ...constraints));
+    const threats = snap.docs.map((d) => {
+      const v = d.data();
+      return {
+        host: v.host || d.id,
+        tier: typeof v.tier === "number" ? v.tier : 3,
+        class: v.class || "adjudicated",
+        evidence: v.evidence || "",
+        expires_at: v.expires_at?.toDate?.()?.toISOString?.() || v.expires_at || null,
+      };
+    });
+    return { ok: true, threats };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err), threats: [] };
+  }
+}
+
 /**
  * Ask the cloud what an automated client is served at this URL.
  * Returns the same schema the on-device observer fills.
@@ -291,6 +316,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       return true;
     case "REPORT_SIGHTING":
       reportSighting(msg.payload).then(sendResponse);
+      return true;
+    case "SYNC_THREATS":
+      syncThreats(msg.payload).then(sendResponse);
       return true;
     case "INIT_DEVICE_MODEL":
       initializeDeviceModel((progress) => {

@@ -1,0 +1,193 @@
+// The console. A hosted web app that shares the extension's schema and its
+// cloud observer, so "what a scanner is served" means the same thing in both.
+
+import { initializeApp } from "firebase/app";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
+import { getAuth, signInAnonymously } from "firebase/auth";
+import { collection, getFirestore, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+
+import { firebaseConfig, isConfigured } from "../../extension/src/shared/firebase-config.js";
+import { crawlerPrompt, parsePerception } from "../../extension/src/shared/schema.js";
+import { RECAPTCHA_SITE_KEY } from "./config.js";
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text; // model output is untrusted: never innerHTML
+  return n;
+};
+
+function setState(text, cls = "") {
+  const p = $("board-state");
+  p.textContent = text;
+  p.className = `pill ${cls}`;
+}
+
+if (!isConfigured()) {
+  setState("not configured", "err");
+  $("threat-rows").replaceChildren(
+    el("tr").appendChild(Object.assign(el("td", "empty", "Firebase config not filled in — see SETUP.md step B2"), { colSpan: 4 })).parentNode
+  );
+  throw new Error("firebase config missing");
+}
+
+const app = initializeApp(firebaseConfig);
+
+// Unlike the extension, a web page may load the reCAPTCHA script, so the
+// console uses the real attestation provider. MV3 forbids remote code, which
+// is why the extension uses a debug token instead.
+if (RECAPTCHA_SITE_KEY !== "REPLACE_ME") {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY),
+    isTokenAutoRefreshEnabled: true,
+  });
+} else {
+  console.warn("No reCAPTCHA key set — see SETUP.md step B7b. App Check will reject requests.");
+}
+
+const auth = getAuth(app);
+const db = getFirestore(app);
+const ai = getAI(app, { backend: new GoogleAIBackend() });
+
+// The same cloud observer the extension uses, with the same prompt and schema.
+const crawlerModel = getGenerativeModel(ai, {
+  mode: InferenceMode.ONLY_IN_CLOUD,
+  inCloudParams: {
+    model: "gemini-3.8-flash",
+    tools: [{ urlContext: {} }, { googleSearch: {} }],
+    generationConfig: { temperature: 0 },
+  },
+});
+
+await signInAnonymously(auth).catch((e) => {
+  setState("sign-in failed", "err");
+  console.error(e);
+});
+
+// ---------------------------------------------------------------- the board
+
+const CLASS_LABEL = {
+  adjudicated: "adjudicated",
+  "cloaked-suspect": "cloaked",
+  community: "community",
+  feed: "feed",
+};
+
+function ago(ts) {
+  if (!ts) return "—";
+  const d = ts.toDate ? ts.toDate() : new Date(ts);
+  const mins = Math.round((Date.now() - d.getTime()) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+function renderStats(rows) {
+  const counts = rows.reduce((a, r) => {
+    a[r.class] = (a[r.class] || 0) + 1;
+    return a;
+  }, {});
+  const cloakedCount = rows.filter((r) => /no credential form|served a page with no/.test(r.evidence || "")).length;
+
+  const stats = [
+    [rows.length, "hosts listed"],
+    [cloakedCount, "scanner-blind"],
+    [counts.adjudicated || 0, "adjudicated"],
+    [counts["cloaked-suspect"] || 0, "cloaking suspected"],
+  ];
+  $("stats").replaceChildren(
+    ...stats.map(([n, label]) => {
+      const d = el("div", "stat");
+      d.append(el("b", null, String(n)), el("span", null, label));
+      return d;
+    })
+  );
+}
+
+function renderRows(rows) {
+  const tbody = $("threat-rows");
+  if (!rows.length) {
+    const tr = el("tr");
+    const td = el("td", "empty", "No hosts listed yet. Entries appear here when the adjudicator confirms one.");
+    td.colSpan = 4;
+    tr.append(td);
+    tbody.replaceChildren(tr);
+    return;
+  }
+  tbody.replaceChildren(
+    ...rows.map((r) => {
+      const tr = el("tr");
+      tr.append(el("td", "mono", r.host));
+      const tagCell = el("td");
+      tagCell.append(el("span", `tag ${r.class}`, CLASS_LABEL[r.class] || r.class));
+      tr.append(tagCell, el("td", null, r.evidence || "—"), el("td", null, ago(r.updated_at)));
+      return tr;
+    })
+  );
+}
+
+onSnapshot(
+  query(collection(db, "threats"), orderBy("updated_at", "desc"), limit(50)),
+  (snap) => {
+    const rows = snap.docs.map((d) => ({ host: d.id, ...d.data() }));
+    setState(`live · ${rows.length}`, "live");
+    renderStats(rows);
+    renderRows(rows);
+  },
+  (err) => {
+    setState("unavailable", "err");
+    console.error(err);
+  }
+);
+
+// ------------------------------------------------------------ link pre-check
+
+$("check-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const url = $("check-url").value.trim();
+  if (!url) return;
+
+  $("check-btn").disabled = true;
+  $("check-btn").textContent = "Checking…";
+  $("check-result").replaceChildren(el("p", "fine", "Asking the cloud observer what it is served…"));
+
+  try {
+    const result = await crawlerModel.generateContent(crawlerPrompt(url));
+    const perception = parsePerception(result.response.text());
+
+    const card = el("div", "card result");
+    if (!perception) {
+      card.append(el("h3", null, "No clear answer"),
+        el("p", "fine", "The cloud observer could not retrieve or classify that URL. That is inconclusive, not a clean bill of health."));
+    } else {
+      const asks = (perception.solicitation || []).filter((s) => s !== "none");
+      card.append(el("h3", null, asks.length
+        ? `A scanner is served a page asking for ${asks.join(", ")}`
+        : "A scanner is served a page that asks for nothing sensitive"));
+
+      const dl = el("dl", "kv");
+      const add = (k, v) => { dl.append(el("dt", null, k), el("dd", null, v || "—")); };
+      add("Claimed identity", perception.claimed_entity);
+      add("Pretext", perception.pretext);
+      add("Deception cues", (perception.deception_cues || []).join(", "));
+      add("Risk", perception.risk);
+      add("Rationale", perception.rationale);
+      card.append(dl);
+
+      card.append(el("p", "fine",
+        "This is one half of the picture. Cloaking is only visible when this is compared with what the page shows a real browser, which is what the extension does on your device."));
+    }
+    $("check-result").replaceChildren(card);
+  } catch (err) {
+    $("check-result").replaceChildren(
+      el("div", "card result").appendChild(el("p", null, `Check failed: ${err?.message || err}`)).parentNode
+    );
+  } finally {
+    $("check-btn").disabled = false;
+    $("check-btn").textContent = "Check";
+  }
+});

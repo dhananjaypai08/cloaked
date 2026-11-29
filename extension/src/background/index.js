@@ -8,6 +8,7 @@ import { fuse } from "../shared/fuse.js";
 import { isPrivateHost } from "../shared/hosts.js";
 import { getPolicy, policyForFusion, trustHost } from "../shared/policy.js";
 import { compareVantages } from "../shared/vantage.js";
+import { SYNC_ALARM, scheduleSync, sync } from "./sync.js";
 
 const OFFSCREEN_PATH = "offscreen.html";
 const PERCEPTION_TIMEOUT_MS = 2600; // inside the content script's 3 s fail-open
@@ -216,6 +217,37 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
   if (reason === "install") {
     chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
   }
+  scheduleSync();
+});
+
+chrome.runtime.onStartup.addListener(scheduleSync);
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== SYNC_ALARM) return;
+  sync(askOffscreen)
+    .then((r) => console.debug("[cloaked] synced", r))
+    .catch((e) => console.debug("[cloaked] sync failed:", e?.message));
+});
+
+// Second layer of navigation blocking. The hottest hosts are handled by
+// declarativeNetRequest before any content loads; this catches everything past
+// the 4,500-rule ceiling.
+chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
+  if (details.frameId !== 0) return;
+  let host;
+  try { host = new URL(details.url).hostname.toLowerCase(); } catch { return; }
+  if (isPrivateHost(host)) return;
+
+  const policy = await getPolicy();
+  if (policy.killSwitch) return;
+  if (policy.userTrusted.includes(host)) return;
+  if (!policy.denylist.includes(host)) return;
+
+  const reason = policy.denylistDetail?.[host] || "";
+  const target = chrome.runtime.getURL(
+    `interstitial.html?h=${encodeURIComponent(host)}` + (reason ? `&r=${encodeURIComponent(reason)}` : "")
+  );
+  chrome.tabs.update(details.tabId, { url: target }).catch(() => {});
 });
 
 
