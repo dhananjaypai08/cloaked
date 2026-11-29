@@ -84,6 +84,70 @@ A second test runs alongside, independent of evasion: if the artifact asserts a
 brand identity, does the serving host belong to that brand? That catches
 harvesters that never cloak.
 
+## Architecture
+
+Two inference sites, chosen by what the data is rather than by what is
+convenient.
+
+```mermaid
+flowchart TB
+    subgraph host["Your machine — nothing here leaves it"]
+        CS["Content script<br/><small>trigger · interlock · UI</small>"]
+        SW["Service worker<br/><small>reputation · fusion · sync</small>"]
+        OD["Offscreen document<br/><small>Firebase AI Logic</small>"]
+        NANO["Gemini Nano<br/><small>screenshot + DOM digest</small>"]
+        CS <-->|"signals"| SW
+        SW <-->|"digest + capture"| OD
+        OD <--> NANO
+    end
+
+    subgraph cloud["Out-of-band"]
+        GEM["Gemini + URL context<br/><small>sees only a URL</small>"]
+        SEARCH["Search grounding<br/><small>brand → real domains</small>"]
+    end
+
+    subgraph shared["Shared, server-authored"]
+        ADJ["Adjudicator<br/><small>own fetch + RDAP</small>"]
+        FS[("threats")]
+        PACK["pack.json<br/><small>allow + deny + weights</small>"]
+    end
+
+    OD -.->|"URL only"| GEM
+    OD -.->|"brand name only"| SEARCH
+    SW -.->|"minimised sighting"| ADJ
+    ADJ --> FS
+    FS -->|"sync"| SW
+    PACK -->|"sync"| SW
+
+    style host fill:#0d160f,stroke:#2f6a45
+    style cloud fill:#0b1620,stroke:#2b5a72
+    style shared fill:#14181f,stroke:#37485e
+    style NANO fill:#132218,stroke:#4ade80,color:#fff
+    style GEM fill:#0e1f2b,stroke:#7dd3fc,color:#fff
+```
+
+The boundary is the point. The artifact — screenshot, DOM, anything typed —
+never crosses it. What crosses is a URL the adversary already published and a
+brand name the page itself asserted.
+
+### Why the engine is in an offscreen document
+
+A Manifest V3 service worker has no DOM, and Chrome's Prompt API is explicitly
+unavailable in workers. The offscreen document is the only extension context
+that can hold a warm model session. It cannot be focused, which is also why the
+Nano download is triggered from the onboarding page instead — user activation
+does not survive being forwarded through `chrome.runtime`.
+
+### Degradation
+
+| Condition | Behaviour |
+|---|---|
+| No on-device model | cloud fallback with a redacted digest, or deterministic signals alone |
+| No network | local verdict stands; sighting queued; no out-of-band view |
+| Cloud quota exhausted | in-session detection unaffected; divergence test unavailable |
+| Search grounding refused | retries with URL context alone; retrieval status still reported |
+| Any error or timeout | interlock releases — a missed detection, never a blocked page |
+
 ## Runtime path
 
 ```mermaid
