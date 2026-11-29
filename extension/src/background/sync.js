@@ -74,6 +74,15 @@ export async function sync(askOffscreen) {
   const policy = await getPolicy();
   const patch = {};
 
+  // Remote Config first: if the kill switch is on, enforcement is downgraded
+  // before anything else in this cycle takes effect.
+  const config = await askOffscreen("FETCH_CONFIG", {}, 10000).catch(() => null);
+  if (config?.ok) {
+    patch.killSwitch = Boolean(config.killSwitch);
+    if (config.thresholds) patch.thresholds = { ...policy.thresholds, ...config.thresholds };
+    if (config.weights && Object.keys(config.weights).length) patch.weights = config.weights;
+  }
+
   const pack = await fetchPack(policy.packVersion);
   if (pack) {
     patch.packVersion = pack.version;

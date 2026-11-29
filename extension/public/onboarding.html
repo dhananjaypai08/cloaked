@@ -17,6 +17,11 @@
   .step p { font-size:13px }
   .row { display:flex; gap:9px; align-items:center; flex-wrap:wrap }
   .status { font-size:12px; color:var(--muted) }
+  .status a { color:var(--accent) }
+  .choice { display:flex; gap:10px; align-items:flex-start; cursor:pointer;
+    background:var(--surface2); border:1px solid var(--border); border-radius:9px; padding:12px 14px }
+  .choice input { margin-top:2px; accent-color:var(--accent); width:16px; height:16px; flex:none }
+  .choice span { font-size:13px; color:#CBD5E1 }
   footer { text-align:center; font-size:12px; color:var(--muted) }
 </style>
 </head>
@@ -51,8 +56,21 @@
     </div>
   </section>
 
+  <section class="card step" id="step-telemetry">
+    <header><span class="n">3</span><h2>Help protect other people</h2></header>
+    <p>When Cloaked flags a page, it can send the site's <b>host name</b> and
+       which warnings fired, so other people are warned before they reach it.
+       It never sends the page, a screenshot, or anything you type, and never
+       anything about a private or internal site.</p>
+    <label class="choice">
+      <input type="checkbox" id="telemetry">
+      <span>Share flagged hosts. You keep full protection either way.</span>
+    </label>
+    <p class="status"><a href="https://cloaked-98efd.web.app/privacy.html" target="_blank" rel="noopener">Read what is sent</a></p>
+  </section>
+
   <section class="card step" id="step-done" hidden>
-    <header><span class="n">3</span><h2>You are protected</h2></header>
+    <header><span class="n">4</span><h2>You are protected</h2></header>
     <p>Cloaked is watching for credential prompts. The toolbar icon shows what it
        found on the page you are on.</p>
     <div class="row"><button class="ghost" id="close">Close this tab</button></div>

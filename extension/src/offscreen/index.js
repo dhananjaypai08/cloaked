@@ -13,6 +13,7 @@ import { CustomProvider, initializeAppCheck } from "firebase/app-check";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
 import { getAuth, signInAnonymously } from "firebase/auth/web-extension";
 import { addDoc, collection, getDocs, getFirestore, limit, orderBy, query, serverTimestamp, where } from "firebase/firestore";
+import { fetchAndActivate, getRemoteConfig, getValue } from "firebase/remote-config";
 
 import { firebaseConfig, isConfigured } from "../shared/firebase-config.js";
 import { PERCEPTION_JSON_SCHEMA, crawlerPrompt, parsePerception, perceptionPrompt } from "../shared/schema.js";
@@ -24,7 +25,7 @@ const MAX_IMAGE_EDGE = 768; // keeps the screenshot well inside the 9,216-token 
 
 let state = {
   ready: false, error: null, model: null, crawlerModel: null, brandModel: null,
-  deviceReady: false, db: null, auth: null,
+  deviceReady: false, db: null, auth: null, rc: null,
 };
 
 function init() {
@@ -52,6 +53,17 @@ function init() {
     // the offscreen-iframe workaround, and we use neither.
     state.auth = getAuth(app);
     state.db = getFirestore(app);
+
+    // Remote Config carries the kill switch and the tuning. Thresholds and
+    // weights can change without an extension release, and one flag downgrades
+    // every tier to a banner if detection starts misfiring in the field.
+    state.rc = getRemoteConfig(app);
+    state.rc.settings.minimumFetchIntervalMillis = 30 * 60 * 1000;
+    state.rc.defaultConfig = {
+      kill_switch: false,
+      thresholds: JSON.stringify({ caution: 2, interlock: 5, block: 9 }),
+      weights: "{}",
+    };
 
     const ai = getAI(app, { backend: new GoogleAIBackend() });
 
@@ -210,6 +222,27 @@ async function reportSighting({ sighting }) {
   }
 }
 
+/** Kill switch and tuning. Falls back to the shipped defaults on any failure. */
+async function fetchConfig() {
+  const s = init();
+  if (!s.ready) return { ok: false, error: s.error };
+  try {
+    await fetchAndActivate(s.rc);
+    const json = (key, fallback) => {
+      try { return JSON.parse(getValue(s.rc, key).asString()) ?? fallback; }
+      catch { return fallback; }
+    };
+    return {
+      ok: true,
+      killSwitch: getValue(s.rc, "kill_switch").asBoolean(),
+      thresholds: json("thresholds", null),
+      weights: json("weights", null),
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
 /** Pull threats the adjudicator has written since the last sync. */
 async function syncThreats({ since }) {
   const s = init();
@@ -319,6 +352,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       return true;
     case "SYNC_THREATS":
       syncThreats(msg.payload).then(sendResponse);
+      return true;
+    case "FETCH_CONFIG":
+      fetchConfig().then(sendResponse);
       return true;
     case "INIT_DEVICE_MODEL":
       initializeDeviceModel((progress) => {

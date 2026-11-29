@@ -6,6 +6,8 @@
 // Gemini Nano download. An offscreen document can never be focused, so it can
 // never supply user activation.
 
+import { getPolicy, setPolicy } from "../shared/policy.js";
+
 const $ = (id) => document.getElementById(id);
 
 const HOST_PERMISSION = { origins: ["<all_urls>"] };
@@ -96,6 +98,14 @@ chrome.runtime.onMessage.addListener((msg) => {
     $("bar").querySelector("i").style.width = `${pct}%`;
     $("model-status").textContent = `Downloading… ${pct}%`;
   }
+});
+
+// Telemetry is opt-IN. The privacy policy says declining keeps full local
+// protection, so the default must genuinely be off.
+const policy = await getPolicy();
+$("telemetry").checked = Boolean(policy.telemetryEnabled);
+$("telemetry").addEventListener("change", async (e) => {
+  await setPolicy({ telemetryEnabled: e.target.checked });
 });
 
 $("close").addEventListener("click", () => window.close());
