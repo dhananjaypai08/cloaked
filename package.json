@@ -15,7 +15,8 @@
     "pack": "node scripts/build-pack.mjs --limit 15000",
     "test": "node --test test/*.test.mjs",
     "deploy": "npm run pack && npm run console:build && npm run deploy:rules && npm run deploy:functions && npm run deploy:hosting",
-    "test:dom": "node scripts/build-dom-tests.mjs && echo 'now open test/dom/build/index.html in a browser'"
+    "test:dom": "node scripts/build-dom-tests.mjs && echo 'now open test/dom/build/index.html in a browser'",
+    "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.10"
