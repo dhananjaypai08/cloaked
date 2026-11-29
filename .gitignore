@@ -11,3 +11,4 @@ ui-debug.log*
 *.local
 functions/lib/
 functions/.env
+test/dom/build/

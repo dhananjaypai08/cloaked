@@ -26,6 +26,19 @@
         "dist"
       ],
       "port": 4322
+    },
+    {
+      "name": "dom-tests",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--yes",
+        "serve",
+        "--no-clipboard",
+        "--listen",
+        "4323",
+        "test/dom/build"
+      ],
+      "port": 4323
     }
   ]
 }

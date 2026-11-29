@@ -8,6 +8,7 @@
 import { INTERLOCK_TIMEOUT_MS, TIER } from "../shared/constants.js";
 import { buildDigest } from "../shared/digest.js";
 import { isPrivateHost } from "../shared/hosts.js";
+import { getPolicy } from "../shared/policy.js";
 import { collectSignals } from "../shared/signals.js";
 import { detectSolicitation } from "../shared/solicitation.js";
 import { Interlock } from "./interlock.js";
@@ -17,6 +18,15 @@ const interlock = new Interlock();
 let analysing = false;
 let settled = false;
 let lastSignature = "";
+
+// Resolved once, before anything can trigger.
+//
+// Without this the interlock engaged on EVERY non-private host and only then
+// asked the service worker, which consults the allowlist — so signing in to
+// Google, or to a bank, locked the password field for a full round trip every
+// single time. The allowlist has to be checked before the lock, not after it,
+// and locally, or the veto is worthless.
+let enforcementEnabled = false;
 
 const HOST = location.hostname.toLowerCase();
 const SCHEME = location.protocol.replace(":", "");
@@ -160,6 +170,7 @@ function apply(verdict) {
 }
 
 function tick() {
+  if (!enforcementEnabled) return;
   if (analysing || irrelevantPage()) return;
   if (isPrivateHost(HOST)) return; // intranet and loopback are never analysed
 
@@ -185,7 +196,29 @@ chrome.runtime.onMessage.addListener((msg) => {
   }
 });
 
-if (!irrelevantPage()) {
+/**
+ * Decide, once, whether this host is in scope at all. A trusted host is left
+ * completely alone: nothing is locked, nothing is scored, nothing is sent.
+ */
+async function shouldEnforce() {
+  if (irrelevantPage() || isPrivateHost(HOST)) return false;
+  try {
+    const policy = await getPolicy();
+    if (policy.killSwitch) return false;
+    if (policy.allowlist.includes(HOST)) return false;
+    if (policy.userTrusted.includes(HOST)) return false;
+    return true;
+  } catch {
+    // Storage unreadable: stay out of the user's way rather than lock a page
+    // we know nothing about.
+    return false;
+  }
+}
+
+shouldEnforce().then((enabled) => {
+  enforcementEnabled = enabled;
+  if (!enabled) return;
+
   tick();
   // Forms are often rendered after load, or revealed only after a challenge.
   let debounce;
@@ -193,4 +226,4 @@ if (!irrelevantPage()) {
     clearTimeout(debounce);
     debounce = setTimeout(tick, 250);
   }).observe(document.documentElement, { childList: true, subtree: true });
-}
+});
