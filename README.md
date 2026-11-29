@@ -53,162 +53,75 @@ The scanner never sees the fake form, so the page is never listed. Microsoft
 counted over 100 million CAPTCHA-gated phishing attacks between July 2025 and
 June 2026, and that is only one way of hiding.
 
-## The approach
+## How it works
 
 The one place a phishing page cannot hide is the browser it is trying to fool.
-Cloaked looks from there, and then compares that view with an independent
-check of the same address. If the two disagree, the site is hiding something.
-
-```mermaid
-flowchart TB
-    A["The same address"] --> D["Your browser<br/>Gemini Nano, on device"]
-    A --> S["Independent server check"]
-    D -->|"sign-in form"| C{"Compare"}
-    S -->|"harmless page"| C
-    C -->|"mismatch"| X["Site flagged and blocked for everyone"]
-
-    style D fill:#EEF2FF,stroke:#3E63DD,color:#101828
-    style S fill:#F2F4F7,stroke:#98A2B3,color:#101828
-    style C fill:#FFFFFF,stroke:#D0D5DD,color:#101828
-    style X fill:#FEF3F2,stroke:#B42318,color:#101828
-```
-
-Neither view is enough alone. The scanner cannot see what you are shown, and
-your browser cannot see what anyone else is shown.
-
-## What happens on a phishing page
+Cloaked judges the page from there, on your device, then has a server check the
+same address on its own. If the two disagree, the site is hiding something, and
+every other browser is protected.
 
 ```mermaid
 sequenceDiagram
     participant P as Phishing page
-    participant E as Extension
-    participant N as Gemini Nano
-    participant F as Firestore
-    participant A as Adjudicator
-    participant O as Other browsers
+    participant E as Your browser (extension)
+    participant N as Gemini Nano (on device)
+    participant A as Server check (cloud)
+    participant O as Everyone else
 
     P->>E: asks for a password
     E->>E: lock the fields
-    E->>N: screenshot and page summary
-    N-->>E: what it asks for, how it pressures you
-    E->>E: combine with rule checks, show the verdict
-    E->>F: report: site, path, which checks fired
-    F->>A: new report
+    E->>N: judge this page
+    N-->>E: on-device verdict, with reasons
+    E->>A: report the address (only if you allow it)
     A->>P: fetch the same address itself
     P-->>A: harmless page
-    A->>F: confirmed, add to the list
-    F-->>O: list syncs
+    A->>A: mismatch, confirm it
+    A-->>O: add to the shared list
     O->>O: blocked before the page loads
 ```
 
-1. **The fields lock first.** As soon as a page asks for a password, a one-time
-   code, a recovery phrase or a card number, those fields lock. This happens
-   before anything is scored, because the damage is done when you submit, not
-   when the page loads.
-2. **Gemini Nano judges the page on your device.** It reads a screenshot and a
-   summary of the page and reports what is being asked for and how. The page
-   never leaves your machine.
-3. **Rule checks set a floor.** Signals such as a form posting to another site,
-   credentials sent to a chat-bot API, or your email pre-filled from the link
-   are scored without any model. The model can raise the score but never lower
-   it, so text written to fool the model cannot talk its way out.
-4. **A server confirms it.** If you turn reporting on, the site and path are
-   sent. A Cloud Function fetches the same address itself and checks the
-   domain's age. A report is never trusted on its own.
+1. **The fields lock first,** the moment a page asks for a password, a code, a
+   recovery phrase or a card number, before anything is scored. The damage is
+   done when you submit, not when the page loads.
+2. **Gemini Nano judges the page on your device,** through Firebase AI Logic,
+   from a screenshot and a summary. The page never leaves your machine. If your
+   device cannot run the model, the same call falls back to the cloud with a
+   summary only, never the page itself.
+3. **Rule checks set a floor** the model cannot argue below, so text written to
+   fool the model cannot talk its way out.
+4. **A server confirms it.** If you turn reporting on, only the address is sent.
+   A Cloud Function fetches it itself and checks the domain's age. A report from
+   a browser is never trusted on its own.
 5. **Everyone else is protected.** Confirmed sites sync to every browser and are
    blocked before the page loads, even offline.
 
-## Architecture
+Every model call goes through Firebase AI Logic, and where it runs depends on
+what the model has to see:
 
-```mermaid
-flowchart TB
-    subgraph device["Your computer: page content never leaves"]
-        CS["Content script<br/>detects forms, locks fields"]
-        SW["Service worker<br/>scoring, blocking, sync"]
-        OD["Offscreen document<br/>Firebase AI Logic"]
-        NANO["Gemini Nano"]
-        CS <--> SW
-        SW <--> OD
-        OD <--> NANO
-    end
-
-    subgraph firebase["Firebase"]
-        AIL["AI Logic<br/>Gemini in the cloud"]
-        FS[("Firestore<br/>reports, confirmed sites")]
-        FN["Cloud Function<br/>adjudicator"]
-        RC["Remote Config<br/>kill switch, thresholds"]
-        HOST["Hosting<br/>console, site lists"]
-    end
-
-    OD -.->|"address only"| AIL
-    SW -.->|"report"| FS
-    FS --> FN
-    FN -->|"confirmed site"| FS
-    FS -->|"sync"| SW
-    RC --> SW
-    HOST -->|"site lists"| SW
-
-    style device fill:#F8F9FC,stroke:#C7D2FE
-    style firebase fill:#FFFFFF,stroke:#D0D5DD
-    style NANO fill:#EEF2FF,stroke:#3E63DD,color:#101828
-    style FN fill:#FEF3F2,stroke:#B42318,color:#101828
-```
-
-## Hybrid inference
-
-Every model call goes through Firebase AI Logic. Where it runs is decided by
-what the model has to see, not by what is convenient.
-
-```mermaid
-flowchart TB
-    P["A page asks for a password"] --> Q{"Is Gemini Nano<br/>available?"}
-    Q -->|"yes"| D["On device<br/>ONLY_ON_DEVICE<br/>screenshot and page text"]
-    Q -->|"no, or it failed"| C["Cloud fallback<br/>PREFER_ON_DEVICE<br/>summary of the form only"]
-    D --> V["Verdict, with the SDK's own<br/>report of where it ran"]
-    C --> V
-    U["An address to check"] --> X["Cloud only<br/>ONLY_IN_CLOUD<br/>URL context, Search grounding"]
-
-    style D fill:#ECFDF3,stroke:#067647,color:#101828
-    style C fill:#EEF2FF,stroke:#3E63DD,color:#101828
-    style X fill:#EEF2FF,stroke:#3E63DD,color:#101828
-    style Q fill:#FFFFFF,stroke:#D0D5DD,color:#101828
-```
-
-| Task | Runs on | Mode | What the model sees |
-|---|---|---|---|
-| Judge the page you are on | your device | `ONLY_ON_DEVICE` | screenshot and page text, which never leave the computer |
-| Fallback when Nano is missing | cloud | `PREFER_ON_DEVICE` | field types, form targets and redirects only; no page text, no screenshot |
-| Describe what an address serves | cloud | `ONLY_IN_CLOUD`, URL context | the address only |
-| Find a brand's real websites | cloud | `ONLY_IN_CLOUD`, Search grounding | the brand name the page claims |
-
-The full page goes only to an `ONLY_ON_DEVICE` model, so the SDK can never
-quietly fall back and send the screenshot to the cloud. When Nano is missing,
-a separate `PREFER_ON_DEVICE` call receives a redacted summary instead. The
-popup shows which path ran, using the SDK's `inferenceSource`.
-
-All of it lives in [`extension/src/offscreen/index.js`](extension/src/offscreen/index.js).
-The engine runs in an offscreen document because a Manifest V3 service worker
-has no DOM and Chrome's Prompt API does not run in workers. The cloud side
-uses the Agent Platform provider, which bills through Cloud Billing.
-
-## Threat list
-
-Every browser syncs a list of sites to block before they load:
-
-- **15,000 known phishing sites** from public feeds (Phishing.Database and
-  OpenPhish), rebuilt daily into `pack.json` on Firebase Hosting.
-- **Sites Cloaked confirmed itself**, written to Firestore by the adjudicator.
-  When a page asks for credentials, the extension also looks up that one site
-  directly, so a fresh confirmation reaches other browsers in seconds.
-
-**What we found about the cloud check.** Gemini's URL context tool does not
-always fetch a page live. Against our test page it answered from its index and
-never made a request, which we confirmed from the server's request log. So the
-check that decides whether a site is blocked is the adjudicator's own fetch,
-and a failed cloud read is treated as no evidence rather than as safe.
+| Task | Runs on | What the model sees |
+|---|---|---|
+| Judge the page you are on | your device (`ONLY_ON_DEVICE`) | screenshot and page text, which never leave the computer |
+| Fallback when Nano is missing | cloud (`PREFER_ON_DEVICE`) | a summary of the form only, no page text or screenshot |
+| Check what an address serves | cloud (`ONLY_IN_CLOUD`) | the address only |
 
 **Firebase products used:** AI Logic, App Check, Firestore, Authentication,
 Remote Config, Cloud Functions and Hosting.
+
+## Threat list
+
+Every browser syncs a list of sites and blocks them before they load. It
+combines **15,000 known phishing sites** from public feeds (Phishing.Database
+and OpenPhish, rebuilt daily) with **sites Cloaked confirmed itself**.
+
+This is how the system learns. When one person's browser reports a page, the
+server checks it independently and, if it is really cloaking, adds it to the
+shared list. The next person's browser blocks it without having to work it out
+again, while each page is still judged privately on each device. A browser's
+report only ever triggers the check; it never writes to the list itself.
+
+One honest finding: Gemini's URL context tool does not always fetch a page
+live, so the check that decides a block is the server's own fetch, and a failed
+read counts as no evidence rather than as safe.
 
 ## Safety properties
 

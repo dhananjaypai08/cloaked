@@ -22,6 +22,19 @@
   .syncrow { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--text-2) }
   .syncrow button { font-size:12px; padding:6px 10px }
   .toggle { display:flex; gap:9px; align-items:flex-start; cursor:pointer; font-size:12.5px; color:#CBD5E1 }
+  .proof { display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:9px; border:1px solid var(--border); background:var(--subtle) }
+  .proof.device { border-color:var(--ok-border); background:var(--ok-soft) }
+  .proof.cloud { border-color:var(--accent-border); background:var(--accent-soft) }
+  .proof .dot { width:9px;height:9px;border-radius:50% }
+  .proof.device .dot { background:var(--ok) }
+  .proof.cloud .dot { background:var(--accent) }
+  .proof b { font-size:13px; display:block }
+  .proof span { font-size:12px; color:var(--text-2) }
+  .link { background:none;border:none;color:var(--accent);font-weight:600;cursor:pointer;padding:6px 0 0;font-size:12px }
+  .verify { margin-top:8px }
+  .verify ol { margin:0; padding-left:18px; display:grid; gap:6px }
+  .verify li { font-size:12px; color:var(--text-2) }
+  .verify code { font-size:11px; background:var(--subtle); border:1px solid var(--border); border-radius:4px; padding:1px 4px }
   .toggle input { margin-top:2px; accent-color:var(--accent); width:15px; height:15px; flex:none }
 </style>
 </head>
@@ -33,6 +46,17 @@
 <section id="reasons-wrap" hidden>
   <div class="k">Why</div>
   <ul class="reasons" id="reasons"></ul>
+</section>
+<section id="proof-wrap" hidden>
+  <div class="k">Where the analysis ran</div>
+  <div class="proof" id="proof"></div>
+  <button class="link" id="verify">How to verify this &rsaquo;</button>
+  <div class="verify" id="verify-steps" hidden>
+    <ol>
+      <li>Open <code>chrome://on-device-internals</code> and pick <b>Event Logs</b> to see the exact prompt that ran locally.</li>
+      <li>Or turn off Wi-Fi and reload the page. It still works, because the model is on your machine.</li>
+    </ol>
+  </div>
 </section>
 <section>
   <div class="k">Analysis</div>

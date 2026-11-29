@@ -166,3 +166,36 @@ $("sync").addEventListener("click", async () => {
   if (!r?.ok) $("list-status").textContent = `Sync failed: ${r?.error || "no response"}`;
   setTimeout(() => { $("sync").disabled = false; $("sync").textContent = "Sync now"; }, 1500);
 });
+
+// A clear, screen-recordable proof of where the analysis ran. inferenceSource
+// is the SDK's own report, not a label we chose.
+if (verdict && verdict.inferenceSource) {
+  $("proof-wrap").hidden = false;
+  const box = $("proof");
+  const onDevice = verdict.inferenceSource === "ON_DEVICE";
+  box.className = `proof ${onDevice ? "device" : "cloud"}`;
+  const dot = document.createElement("span"); dot.className = "dot"; box.append(dot);
+  const text = document.createElement("div");
+  const b = document.createElement("b");
+  b.textContent = onDevice ? "On your device - Gemini Nano" : "In the cloud - summary only";
+  const s = document.createElement("span");
+  const bits = [];
+  if (onDevice) bits.push("the page never left this computer");
+  if (verdict.latencyMs != null) bits.push(`${verdict.latencyMs} ms`);
+  s.textContent = bits.join(" · ");
+  text.append(b, s);
+  box.append(text);
+
+  $("verify").addEventListener("click", () => {
+    const v = $("verify-steps");
+    v.hidden = !v.hidden;
+  });
+  // Clicking the on-device-internals code opens it, since you cannot type a
+  // chrome:// URL from inside a page.
+  $("verify-steps").querySelector("code").style.cursor = "pointer";
+  $("verify-steps").querySelector("code").addEventListener("click", () => {
+    chrome.tabs.create({ url: "chrome://on-device-internals" }).catch(() => {});
+  });
+} else {
+  $("verify")?.remove();
+}
