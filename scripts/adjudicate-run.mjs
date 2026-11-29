@@ -36,20 +36,21 @@ function credentials() {
 initializeApp({ credential: credentials() });
 const db = getFirestore();
 
-// Sightings that have not been adjudicated yet. Marked rather than deleted, so
-// corroboration can still count distinct reporters over the last 24 hours.
-const pending = await db.collection("sightings")
-  .where("adjudicated_at", "==", null)
-  .limit(BATCH)
-  .get()
-  .catch(async () => {
-    // The field does not exist on older documents, so fall back to a scan.
-    const recent = await db.collection("sightings").orderBy("at", "desc").limit(BATCH).get();
-    return { docs: recent.docs.filter((d) => !d.get("adjudicated_at")), empty: recent.empty };
-  });
+// Sightings that have not been adjudicated yet.
+//
+// NOT where("adjudicated_at", "==", null). In Firestore that matches only
+// documents where the field EXISTS and is null, and a browser never writes the
+// field at all, so that query returned nothing however many sightings there
+// were. Read the most recent and filter in code instead.
+const recent = await db.collection("sightings").orderBy("at", "desc").limit(200).get();
+const pending = { docs: recent.docs.filter((d) => !d.get("adjudicated_at")).slice(0, BATCH) };
+
+console.log(`sightings: ${recent.size} recent, ${pending.docs.length} pending`);
 
 if (!pending.docs.length) {
-  console.log("nothing pending");
+  console.log(recent.size
+    ? "nothing pending: every recent sighting is already adjudicated"
+    : "no sightings at all: is telemetry on in the extension, and anonymous auth on in Firebase?");
   process.exit(0);
 }
 

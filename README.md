@@ -4,7 +4,7 @@
 
 # Cloaked
 
-**Evasive phishing defence that observes from the one vantage an attacker cannot deceive: the session being attacked.**
+**Catches phishing pages that show scanners a harmless page and show you the real one.**
 
 <sub>On-device Gemini Nano · cloud Gemini with URL context · Firebase AI Logic</sub>
 
