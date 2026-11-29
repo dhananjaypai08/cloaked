@@ -83,7 +83,7 @@ export function fuse(input) {
   // host, and if the denylist were checked first their choice would be
   // recorded in storage and then ignored on every subsequent page load.
   const allowlist = policy.allowlist instanceof Set ? policy.allowlist : new Set(policy.allowlist || []);
-  if (allowlist.has(host)) {
+  if (policy.trusted || allowlist.has(host)) {
     return { tier: TIER.ALLOW, score: 0, floor: 0, fired: [], reasons: [], vetoed: true };
   }
 
@@ -116,8 +116,24 @@ export function fuse(input) {
   const score = floor + modelScore;
   const fired = describe([...deterministicIds, ...modelIds]);
 
+  // Two caps to keep false positives cheap:
+  //   - A full block (T3) needs CORROBORATION the page is bad: a denylist hit,
+  //     confirmed cloaking, or confirmed impersonation. The on-device model and
+  //     local rules alone can lock the fields and warn, but never hard-block a
+  //     site they have never seen before.
+  //   - If NO deterministic signal fired (floor is 0), the page looks ordinary,
+  //     so the model on its own can only raise a dismissible banner, never lock
+  //     the fields. This is what stops a clean login on a normal site from being
+  //     interrupted just because the model was nervous.
+  const corroborated = ["F_DENYLIST_HIT", "G_CLOAKED", "G_IMPERSONATION"]
+    .some((id) => fired.some((f) => f.id === id));
+
+  let tier = tierFor(score, thresholds);
+  if (!corroborated) tier = Math.min(tier, TIER.INTERLOCK);
+  if (floor === 0) tier = Math.min(tier, TIER.CAUTION);
+
   return {
-    tier: tierFor(score, thresholds),
+    tier,
     score: Math.round(score * 100) / 100,
     floor: Math.round(floor * 100) / 100,
     fired,

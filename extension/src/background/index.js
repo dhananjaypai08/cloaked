@@ -6,7 +6,7 @@
 import { TIER } from "../shared/constants.js";
 import { fuse } from "../shared/fuse.js";
 import { isPrivateHost } from "../shared/hosts.js";
-import { getPolicy, policyForFusion, setPolicy, trustHost } from "../shared/policy.js";
+import { getPolicy, isTrusted, policyForFusion, setPolicy, trustHost } from "../shared/policy.js";
 import { compareVantages } from "../shared/vantage.js";
 import { SYNC_ALARM, scheduleSync, sync } from "./sync.js";
 
@@ -105,9 +105,9 @@ async function analyse(payload, sender) {
 
   const fusionPolicy = policyForFusion(policy, host);
 
-  // A host the user explicitly trusted is left alone, even if it is on the
-  // denylist: otherwise "proceed anyway" is recorded and then ignored.
-  if (policy.userTrusted.includes(host)) {
+  // Trusted sites are left alone, even if denylisted, so "proceed anyway" and
+  // the big-provider allowlist both hold.
+  if (isTrusted(host, policy)) {
     return { tier: TIER.ALLOW, score: 0, reasons: [], fired: [], host, vetoed: true };
   }
 
@@ -299,7 +299,7 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
 
   const policy = await getPolicy();
   if (policy.killSwitch) return;
-  if (policy.userTrusted.includes(host)) return;
+  if (isTrusted(host, policy)) return;
   if (!(await denylistSet(policy)).has(host)) return;
 
   const reason = policy.denylistDetail?.[host] || "";
@@ -357,7 +357,7 @@ async function secondVantage({ url, host, digest, signalIds = [], solicitations 
 
   // 3. Report just the address, independent of the cloud view below.
   if (!policy.telemetryEnabled) await note(false, "reporting is off");
-  else if (policy.userTrusted.includes(host)) await note(false, "you marked this site as trusted");
+  else if (isTrusted(host, policy)) await note(false, "this site is trusted");
   else if (isPrivateHost(host)) await note(false, "private address, never reported");
   else if (!reportedHosts.has(host)) {
     reportedHosts.set(host, Date.now());

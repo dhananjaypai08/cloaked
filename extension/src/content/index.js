@@ -8,7 +8,7 @@
 import { INTERLOCK_TIMEOUT_MS, TIER } from "../shared/constants.js";
 import { buildDigest } from "../shared/digest.js";
 import { isPrivateHost } from "../shared/hosts.js";
-import { getPolicy } from "../shared/policy.js";
+import { getPolicy, isTrusted } from "../shared/policy.js";
 import { collectSignals } from "../shared/signals.js";
 import { detectSolicitation } from "../shared/solicitation.js";
 import { Interlock } from "./interlock.js";
@@ -211,8 +211,9 @@ async function shouldEnforce() {
   try {
     const policy = await getPolicy();
     if (policy.killSwitch) return false;
-    if (policy.allowlist.includes(HOST)) return false;
-    if (policy.userTrusted.includes(HOST)) return false;
+    // Trusted sites (big providers by domain, the allowlist, and sites you
+    // marked yourself) are never touched: no lock, no analysis, no report.
+    if (isTrusted(HOST, policy)) return false;
     return true;
   } catch {
     // Storage unreadable: stay out of the user's way rather than lock a page

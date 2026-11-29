@@ -115,3 +115,41 @@ test("a private host is never scored even when denylisted", () => {
   });
   assert.equal(r.tier, TIER.ALLOW);
 });
+
+test("FALSE POSITIVE — a trusted provider domain is never enforced", () => {
+  for (const host of ["console.cloud.google.com", "accounts.google.com", "cloud.google.com", "login.microsoftonline.com", "www.devpost.com"]) {
+    const r = fuse({
+      host, solicitations: ["credential"],
+      deterministic: ["C_CROSS_ORIGIN_FORM"],
+      perception: { risk: "malicious", deception_cues: ["urgency"] },
+      policy: { trusted: true },
+    });
+    assert.equal(r.tier, TIER.ALLOW, `${host} must be left alone`);
+  }
+});
+
+test("FALSE POSITIVE — a clean login on a normal site maxes at a caution banner", () => {
+  // No deterministic signal fired (floor 0). The model being nervous must not
+  // lock the fields.
+  const r = fuse({
+    host: "app.somecompany.example", solicitations: ["credential"], deterministic: [],
+    perception: { risk: "malicious", deception_cues: ["urgency", "authority_claim"] },
+  });
+  assert.ok(r.tier <= TIER.CAUTION, `clean page should not lock, got tier ${r.tier}`);
+});
+
+test("a full block needs corroboration, not just local evidence", () => {
+  const local = fuse({
+    host: "x.pages.dev", solicitations: ["credential"],
+    deterministic: ["B_ABUSED_INFRA", "D_EMAIL_PREFILLED", "C_CROSS_ORIGIN_FORM"],
+    perception: { risk: "malicious", deception_cues: ["entity_host_mismatch", "urgency"] },
+  });
+  assert.equal(local.tier, TIER.INTERLOCK, "uncorroborated local evidence caps at interlock");
+
+  const corroborated = fuse({
+    host: "x.pages.dev", solicitations: ["credential"],
+    deterministic: ["B_ABUSED_INFRA", "D_EMAIL_PREFILLED", "G_CLOAKED"],
+    perception: { risk: "malicious" },
+  });
+  assert.equal(corroborated.tier, TIER.BLOCK, "confirmed cloaking blocks");
+});

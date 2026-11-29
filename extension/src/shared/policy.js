@@ -2,6 +2,7 @@
 // Shipped defaults live here; Remote Config and the synced pack override them.
 
 import { DEFAULT_THRESHOLDS } from "./constants.js";
+import { registrableDomain } from "./hosts.js";
 
 const KEY = "cloaked.policy";
 
@@ -63,6 +64,36 @@ export const BUILTIN_ALLOWLIST = [
   "www.airtel.in", "www.jio.com", "www.vi.com",
 ];
 
+// Whole domains we trust, matched by registrable domain, so every subdomain is
+// covered (console.cloud.google.com, accounts.google.com, cloud.google.com, ...).
+// This is the main defence against false positives on big, legitimate sign-ins.
+export const TRUSTED_DOMAINS = new Set([
+  "google.com", "googleusercontent.com", "gstatic.com", "withgoogle.com",
+  "microsoft.com", "microsoftonline.com", "live.com", "office.com", "azure.com",
+  "apple.com", "icloud.com", "amazon.com", "amazonaws.com", "aws.amazon.com",
+  "github.com", "githubusercontent.com", "gitlab.com", "bitbucket.org",
+  "cloudflare.com", "okta.com", "auth0.com", "onelogin.com", "pingidentity.com",
+  "salesforce.com", "atlassian.com", "slack.com", "dropbox.com", "box.com",
+  "paypal.com", "stripe.com", "razorpay.com", "meta.com", "facebook.com",
+  "instagram.com", "whatsapp.com", "linkedin.com", "x.com", "twitter.com",
+  "reddit.com", "netflix.com", "spotify.com", "adobe.com", "notion.so",
+  "figma.com", "zoom.us", "shopify.com", "heroku.com", "vercel.com",
+  "firebase.google.com", "devpost.com", "openai.com", "anthropic.com",
+  // Indian banks and payments, where a false block is most costly
+  "hdfcbank.com", "icicibank.com", "sbi.co.in", "onlinesbi.sbi", "axisbank.com",
+  "kotak.com", "yesbank.in", "paytm.com", "phonepe.com", "gov.in",
+]);
+
+/** True if the host is one we never analyse: allowlisted, user-trusted, or a
+ *  subdomain of a trusted provider. */
+export function isTrusted(host, policy) {
+  if (!host) return false;
+  const h = host.toLowerCase();
+  if (policy.allowlist?.includes(h)) return true;
+  if (policy.userTrusted?.includes(h)) return true;
+  return TRUSTED_DOMAINS.has(registrableDomain(h));
+}
+
 export const DEFAULT_POLICY = {
   version: 0,
   thresholds: { ...DEFAULT_THRESHOLDS },
@@ -99,6 +130,7 @@ export function policyForFusion(policy, host) {
     thresholds: policy.thresholds,
     weights: policy.weights,
     allowlist: new Set([...policy.allowlist, ...policy.userTrusted]),
+    trusted: isTrusted(host, policy),
     denylistHit: policy.denylist.includes(host),
   };
 }
