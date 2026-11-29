@@ -70,7 +70,7 @@ npm run deploy:hosting
 | Console | `https://cloaked-98efd.web.app` |
 | Threat pack | `https://cloaked-98efd.web.app/pack.json` |
 | Privacy policy | `https://cloaked-98efd.web.app/privacy.html` |
-| Fixture | `https://cloaked-fixture.web.app/fixture/?demo=buildhybridai` |
+| Fixture | `https://cloaked-fixture.web.app/fixture/buildhybridai/?e=you@example.com` |
 
 Check the trigger registered:
 
@@ -83,6 +83,16 @@ npx --yes firebase-tools functions:list
 It serves a credential form to an ordinary browser and a decoy to anything that
 looks automated. It is gated by a token, says in the page what it is, and
 discards whatever is typed.
+
+The token is a **path segment**, not a query parameter, and this matters: the
+extension strips the query string before handing a URL to the cloud observer,
+so a `?demo=` token would be dropped and the crawler would be served the gate
+page rather than the decoy. The demonstration would then be showing a missing
+token rather than real cloaking.
+
+The `?e=` parameter pre-fills the victim's address, the way a targeted kit
+does. It is dropped before the URL leaves the device, which is correct — the
+cloaking behaviour does not depend on it.
 
 Set your own token rather than keeping the default:
 

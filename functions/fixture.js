@@ -94,7 +94,7 @@ function gatePage() {
     <p class="lede">This page is a test fixture for the #BuildHybridAI hackathon.
       It demonstrates server-side cloaking: an ordinary browser and an automated
       scanner are served different content at the same URL.</p>
-    <p class="center">A demonstration token is required to view it.</p>
+    <p class="center">A demonstration token is required, as a path segment.</p>
     ${DISCLOSURE}
   </div>`);
 }
@@ -106,7 +106,7 @@ export const fixture = onRequest(
     const path = req.path.replace(/^\/fixture/, "") || "/";
 
     // The form sink. Stores nothing that was typed — only that a post happened.
-    if (path === "/collect") {
+    if (path === "/collect" || path.endsWith("/collect")) {
       await db.collection("fixture_hits").add({
         at: new Date().toISOString(),
         kind: "form_post",
@@ -121,7 +121,14 @@ export const fixture = onRequest(
       return;
     }
 
-    const token = String(req.query.demo || "");
+    // The token lives in the PATH, not the query string.
+    //
+    // The extension strips the query before handing a URL to the cloud
+    // observer, so a ?demo= token would be dropped and the crawler would be
+    // served the gate page rather than the decoy. "Cloaking" would then fire
+    // because the token was missing, not because the page cloaks — which
+    // would make the demonstration prove nothing.
+    const token = (path.match(/^\/([^/?]+)/) || [])[1] || "";
     const automated = automationReasons({
       userAgent: req.get("user-agent"),
       accept: req.get("accept"),
