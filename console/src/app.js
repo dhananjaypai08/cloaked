@@ -179,7 +179,7 @@ $("check-form").addEventListener("submit", async (e) => {
 
   $("check-btn").disabled = true;
   $("check-btn").textContent = "Checking";
-  $("check-result").replaceChildren(el("p", "fine", "Fetching the address the way a scanner would…"));
+  $("check-result").replaceChildren(el("p", "fine", "Fetching the address as a scanner and taking a screenshot… this can take a few seconds."));
 
   try {
     const res = await fetch(`${SCANVIEW}?url=${encodeURIComponent(url)}`);
@@ -214,8 +214,16 @@ $("check-form").addEventListener("submit", async (e) => {
     add("Sign-in form", s.has_sign_in ? "yes" : "no");
     card.append(dl);
 
-    // The actual page the scanner received, rendered safely (no scripts).
-    if (s.html) {
+    // A real screenshot of the page the scanner received. If the server could
+    // not render one, fall back to rendering the returned HTML in a frame.
+    if (s.image) {
+      card.append(el("div", "k", "What the scanner was served"));
+      const img = document.createElement("img");
+      img.className = "scanshot";
+      img.src = s.image;
+      img.alt = "Screenshot of what the scanner was served";
+      card.append(img);
+    } else if (s.html) {
       card.append(el("div", "k", "What the scanner was served"));
       const frame = document.createElement("iframe");
       frame.className = "scanframe";

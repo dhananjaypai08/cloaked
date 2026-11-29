@@ -194,4 +194,5 @@ footer a{color:var(--text-2)}
 .verdict.warn{background:var(--warn-soft);border:1px solid var(--warn-border)}
 .verdict.warn b{color:var(--warn)}
 .result .k{font:500 11px var(--font);text-transform:uppercase;letter-spacing:.05em;color:var(--text-3);margin:16px 0 8px}
-.scanframe{width:100%;height:340px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.scanframe{width:100%;height:420px;border:1px solid var(--border);border-radius:10px;background:#fff}
+.scanshot{width:100%;height:auto;display:block;border:1px solid var(--border);border-radius:10px}
