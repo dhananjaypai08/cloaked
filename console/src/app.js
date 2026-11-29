@@ -25,10 +25,18 @@ function setState(text, cls = "") {
   p.className = `pill ${cls}`;
 }
 
+function emptyRow(message) {
+  const tr = el("tr");
+  const td = el("td", "empty", message);
+  td.colSpan = 4;
+  tr.append(td);
+  return tr;
+}
+
 if (!isConfigured()) {
   setState("not configured", "err");
   $("threat-rows").replaceChildren(
-    el("tr").appendChild(Object.assign(el("td", "empty", "Firebase config not filled in — see SETUP.md step B2"), { colSpan: 4 })).parentNode
+    emptyRow("Firebase config missing from this build — see SETUP.md step B2")
   );
   throw new Error("firebase config missing");
 }
@@ -111,11 +119,7 @@ function renderStats(rows) {
 function renderRows(rows) {
   const tbody = $("threat-rows");
   if (!rows.length) {
-    const tr = el("tr");
-    const td = el("td", "empty", "No hosts listed yet. Entries appear here when the adjudicator confirms one.");
-    td.colSpan = 4;
-    tr.append(td);
-    tbody.replaceChildren(tr);
+    tbody.replaceChildren(emptyRow("No hosts listed yet. Entries appear here when the adjudicator confirms one."));
     return;
   }
   tbody.replaceChildren(
@@ -183,9 +187,12 @@ $("check-form").addEventListener("submit", async (e) => {
     }
     $("check-result").replaceChildren(card);
   } catch (err) {
-    $("check-result").replaceChildren(
-      el("div", "card result").appendChild(el("p", null, `Check failed: ${err?.message || err}`)).parentNode
+    const card = el("div", "card result");
+    card.append(
+      el("h3", null, "Check failed"),
+      el("p", "fine", String(err?.message || err))
     );
+    $("check-result").replaceChildren(card);
   } finally {
     $("check-btn").disabled = false;
     $("check-btn").textContent = "Check";
