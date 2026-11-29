@@ -245,16 +245,31 @@ brew install --cask google-cloud-sdk
 gcloud auth login
 ```
 
-The project number is **739974386379**:
+Point gcloud at the project:
+
+```bash
+gcloud config set project cloaked-98efd
+```
+
+**Enable the APIs first.** The default compute service account is created as a
+side effect of enabling the Compute Engine API — it does not exist in a fresh
+project, so granting it a role beforehand fails with "Service account ... does
+not exist". Billing must already be linked for these to enable at all:
+
+```bash
+gcloud services enable compute.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com cloudfunctions.googleapis.com run.googleapis.com eventarc.googleapis.com
+```
+
+That takes a minute or two. Then grant the Cloud Build role, where the project
+number is **739974386379**:
 
 ```bash
 gcloud projects add-iam-policy-binding cloaked-98efd --member="serviceAccount:739974386379-compute@developer.gserviceaccount.com" --role="roles/cloudbuild.builds.builder"
 ```
 
-The compute service account only exists once billing is linked, so run this
-after the Blaze upgrade, not before. When a first function deploy fails the
-error usually blames an organization policy — read past that, the cause is
-almost always this missing binding.
+Firebase's docs call a missing Cloud Build role "the most common reason a
+first deploy of your function fails". When it bites, the error usually blames
+an organization policy — read past that, the cause is almost always this.
 
 ---
 
