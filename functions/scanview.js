@@ -13,6 +13,13 @@ import { isPrivateHost } from "./hosts.js";
 const TIMEOUT_MS = 10000;
 const MAX_HTML = 200000;
 
+function withBase(html, baseUrl) {
+  const tag = `<base href="${baseUrl.replace(/"/g, "&quot;")}">`;
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, (m) => m + tag);
+  if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, (m) => m + "<head>" + tag + "</head>");
+  return tag + html;
+}
+
 function sanitize(html) {
   return String(html)
     .replace(/<script[\s\S]*?<\/script>/gi, "")
@@ -41,7 +48,10 @@ async function fetchAsScanner(url) {
       final_url: res.url,
       title: (html.match(/<title[^>]*>([\s\S]{0,200}?)<\/title>/i)?.[1] || "").trim(),
       has_sign_in: /<input[^>]+type\s*=\s*["']?password/i.test(html),
-      html: sanitize(html),
+      // A <base> so the page's own relative stylesheets and images resolve
+      // against the real site, which is what makes an arbitrary URL render
+      // rather than appearing as unstyled text.
+      html: withBase(sanitize(html), res.url),
     };
   } catch (err) {
     return { ok: false, error: err?.name === "AbortError" ? "timeout" : String(err?.message || err) };

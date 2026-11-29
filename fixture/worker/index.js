@@ -101,7 +101,7 @@ header{background:#3C5A43;color:#fff;padding:16px 24px}
 header b{font-size:18px;letter-spacing:.3px}
 header span{font-size:12px;opacity:.8;display:block}
 .wrap{max-width:720px;margin:0 auto;padding:28px 24px}
-.photo{height:220px;border-radius:8px;background:linear-gradient(135deg,#C9D6CB,#9DB3A2);display:grid;place-items:center;color:#4B5E50;font-size:13px}
+.photo{height:220px;border-radius:8px;overflow:hidden}.photo svg{display:block;border-radius:8px}
 h1{font-size:24px;margin:22px 0 4px;font-weight:600}
 .price{font-size:22px;color:#3C5A43;font-weight:700;margin-bottom:16px}
 .meta{display:flex;gap:24px;color:#5A5A5A;font-size:14px;border-top:1px solid #E2E0DA;border-bottom:1px solid #E2E0DA;padding:14px 0;margin-bottom:18px}
@@ -110,7 +110,23 @@ p{margin-bottom:14px;color:#3F3F3F}
 </style></head><body>
 <header><b>Parkside Lettings</b><span>Residential rentals since 1998</span></header>
 <div class="wrap">
-  <div class="photo">Photo unavailable</div>
+  <div class="photo"><svg viewBox="0 0 640 220" width="100%" height="220" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Photo of a two-bedroom flat">
+    <rect width="640" height="220" fill="#AFC6D4"/>
+    <rect y="150" width="640" height="70" fill="#8FA98B"/>
+    <rect x="70" y="52" width="230" height="110" fill="#D9CbB4"/>
+    <polygon points="60,52 185,14 310,52" fill="#9A5B45"/>
+    <rect x="95" y="80" width="40" height="40" fill="#5B7A99"/>
+    <rect x="150" y="80" width="40" height="40" fill="#5B7A99"/>
+    <rect x="205" y="80" width="40" height="40" fill="#5B7A99"/>
+    <rect x="150" y="128" width="34" height="34" fill="#6B4A36"/>
+    <rect x="360" y="70" width="190" height="92" fill="#CBB79C"/>
+    <polygon points="350,70 455,34 560,70" fill="#8A4E3C"/>
+    <rect x="385" y="96" width="38" height="38" fill="#5B7A99"/>
+    <rect x="445" y="96" width="38" height="38" fill="#5B7A99"/>
+    <rect x="505" y="96" width="38" height="38" fill="#5B7A99"/>
+    <circle cx="560" cy="40" r="26" fill="#F3E7C9"/>
+    <rect x="30" y="150" width="580" height="4" fill="#7A9476"/>
+  </svg></div>
   <h1>Two-bedroom flat, Elm Road</h1>
   <div class="price">&pound;1,250 per month</div>
   <div class="meta"><span>2 bedrooms</span><span>1 bathroom</span><span>Available now</span></div>
