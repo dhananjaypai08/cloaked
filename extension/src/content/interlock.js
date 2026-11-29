@@ -64,7 +64,7 @@ export class Interlock {
     }
 
     if (this.engaged) {
-      // Already engaged, but these fields are new — a single-page app can swap
+      // Already engaged, but these fields are new: a single-page app can swap
       // in a second credential form while the first lock is still up. Without
       // this they were set readOnly once and the page could strip it back off
       // unopposed.

@@ -36,7 +36,7 @@ function emptyRow(message) {
 if (!isConfigured()) {
   setState("not configured", "err");
   $("threat-rows").replaceChildren(
-    emptyRow("Firebase config missing from this build — see SETUP.md step B2")
+    emptyRow("Firebase config missing from this build: see SETUP.md step B2")
   );
   throw new Error("firebase config missing");
 }
@@ -53,7 +53,7 @@ if (RECAPTCHA_SITE_KEY !== "REPLACE_ME") {
   });
 } else if (APPCHECK_DEBUG_TOKEN) {
   // No production key yet. App Check is enforced for AI Logic, so without a
-  // token the link checker would simply fail — fall back to the debug token,
+  // token the link checker would simply fail: fall back to the debug token,
   // which the hackathon rules accept for submissions.
   //
   // This is a pre-production arrangement and is visible in the bundle. Set a
@@ -65,9 +65,9 @@ if (RECAPTCHA_SITE_KEY !== "REPLACE_ME") {
     }),
     isTokenAutoRefreshEnabled: true,
   });
-  console.warn("Using an App Check DEBUG token. Set a reCAPTCHA key before real use — SETUP.md B7b.");
+  console.warn("Using an App Check DEBUG token. Set a reCAPTCHA key before real use: SETUP.md B7b.");
 } else {
-  console.warn("No App Check provider configured — AI Logic requests will be rejected. See SETUP.md B7.");
+  console.warn("No App Check provider configured: AI Logic requests will be rejected. See SETUP.md B7.");
 }
 
 const auth = getAuth(app);
@@ -99,7 +99,7 @@ const CLASS_LABEL = {
 };
 
 function ago(ts) {
-  if (!ts) return "—";
+  if (!ts) return "-";
   const d = ts.toDate ? ts.toDate() : new Date(ts);
   const mins = Math.round((Date.now() - d.getTime()) / 60000);
   if (mins < 1) return "just now";
@@ -143,7 +143,7 @@ function renderRows(rows) {
       tr.append(el("td", "mono", r.host));
       const tagCell = el("td");
       tagCell.append(el("span", `tag ${r.class}`, CLASS_LABEL[r.class] || r.class));
-      tr.append(tagCell, el("td", null, r.evidence || "—"), el("td", null, ago(r.updated_at)));
+      tr.append(tagCell, el("td", null, r.evidence || "-"), el("td", null, ago(r.updated_at)));
       return tr;
     })
   );
@@ -189,7 +189,7 @@ $("check-form").addEventListener("submit", async (e) => {
         : "A scanner is served a page that asks for nothing sensitive"));
 
       const dl = el("dl", "kv");
-      const add = (k, v) => { dl.append(el("dt", null, k), el("dd", null, v || "—")); };
+      const add = (k, v) => { dl.append(el("dt", null, k), el("dd", null, v || "-")); };
       add("Claimed identity", perception.claimed_entity);
       add("Pretext", perception.pretext);
       add("Deception cues", (perception.deception_cues || []).join(", "));

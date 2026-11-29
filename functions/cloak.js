@@ -1,5 +1,5 @@
 // The fixture's cloaking decision, kept separate from the Cloud Function so it
-// can be tested without a deploy. This mimics what a commodity kit checks —
+// can be tested without a deploy. This mimics what a commodity kit checks -
 // deliberately ordinary, because the point is to be representative rather than
 // clever.
 
@@ -44,7 +44,7 @@ export const looksAutomated = (headers) => automationReasons(headers).length > 0
  * Which page should this request be served?
  *
  * Pulled out of the Cloud Function so the demo's correctness can be asserted
- * without a deploy. Getting this wrong does not fail loudly — it just makes
+ * without a deploy. Getting this wrong does not fail loudly: it just makes
  * the demonstration prove something other than what it claims.
  *
  * @param {string} rawPath  req.path with the /fixture prefix still on it
@@ -60,7 +60,7 @@ export function route(rawPath, demoToken, automated) {
   // The token is a PATH segment, not a query parameter: the extension strips
   // the query before handing a URL to the cloud observer, so a ?demo= token
   // would be dropped and the crawler would get the gate page rather than the
-  // decoy — making the comparison show a missing token, not cloaking.
+  // decoy: making the comparison show a missing token, not cloaking.
   const token = (path.match(/^\/([^/?]+)/) || [])[1] || "";
   if (token !== demoToken) return "gate";
 

@@ -1,5 +1,5 @@
 // Broadcast rules. Pure logic, no Firebase imports, so it can be unit-tested
-// without a deploy — see test/adjudicate.test.mjs.
+// without a deploy: see test/adjudicate.test.mjs.
 
 import { isPrivateHost, sameSite } from "./hosts.js";
 
@@ -35,7 +35,7 @@ export function decide({ host, sighting, probeResult, ageDays, corroborations })
   const reject = (why) => ({ broadcast: false, why });
 
   if (isPrivateHost(host)) return reject("private host");
-  if (isSharedPlatform(host)) return reject("shared platform — manual review only");
+  if (isSharedPlatform(host)) return reject("shared platform: manual review only");
 
   const deviceAsks = asks(sighting.device_view);
   if (deviceAsks.length === 0) return reject("device observed no solicitation");
@@ -54,7 +54,7 @@ export function decide({ host, sighting, probeResult, ageDays, corroborations })
   // A page rendered entirely in script looks identical to a cloaked one from a
   // plain fetch. Refuse to call that cloaking.
   const looksLikeAppShell = !probeResult.has_password_field && probeResult.body_length < 2000;
-  if (looksLikeAppShell) return reject("server-side fetch returned an app shell — inconclusive");
+  if (looksLikeAppShell) return reject("server-side fetch returned an app shell: inconclusive");
 
   const claimed = (sighting.claimed_entity || "").trim();
   const official = Array.isArray(sighting.official_domains) ? sighting.official_domains : [];
@@ -78,7 +78,7 @@ export function decide({ host, sighting, probeResult, ageDays, corroborations })
   if (cloaking) {
     const young = ageDays != null && ageDays < 180;
     if (!young && !onAbusedInfra(host)) {
-      return reject("established domain with an uncorroborated cloaking report — manual review");
+      return reject("established domain with an uncorroborated cloaking report: manual review");
     }
     return {
       broadcast: true, class: "cloaked-suspect", tier: 2, ttlDays: 3,

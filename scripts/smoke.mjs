@@ -37,14 +37,14 @@ const BROWSER_HEADERS = {
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push({ name, ok, detail });
-  // Detail only on failure — printing it on a pass made passes read as failures.
+  // Detail only on failure: printing it on a pass made passes read as failures.
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? `\n      ${detail}` : ""}`);
 };
 
 // Deliberately NOT fetch().
 //
 // Sec-Fetch-* are forbidden header names in the Fetch spec, so fetch() silently
-// overrides them — it sent Sec-Fetch-Mode: cors however the request was built.
+// overrides them: it sent Sec-Fetch-Mode: cors however the request was built.
 // That made it impossible to simulate a browser navigation, and the first
 // version of this test reported the fixture as broken when the fixture was
 // correct. node:https sends exactly the headers it is given.
@@ -94,7 +94,7 @@ check(
   parsed ? `version ${parsed.version}, ${parsed.denylist?.length ?? 0} hosts` : "could not parse pack.json"
 );
 
-// 3. The privacy policy is reachable — the Web Store listing needs it.
+// 3. The privacy policy is reachable: the Web Store listing needs it.
 const privacy = await get(`${CONSOLE_URL}/privacy.html`, BROWSER_HEADERS);
 check("privacy policy is published", privacy.ok && privacy.status === 200, privacy.error || `HTTP ${privacy.status}`);
 
@@ -117,7 +117,7 @@ check(
   "...and that page is the decoy, not the form",
   served(asScanner) && !hasPasswordField(asScanner.body),
   served(asScanner)
-    ? (hasPasswordField(asScanner.body) ? "a password field WAS served to the scanner — cloaking is not working" : "")
+    ? (hasPasswordField(asScanner.body) ? "a password field WAS served to the scanner: cloaking is not working" : "")
     : "nothing was served, so this proves nothing"
 );
 
@@ -128,7 +128,7 @@ check(
   served(spoofed) ? "this is the case most fetchers fall into" : "nothing was served, so this proves nothing"
 );
 
-// 5. The two views actually differ — the thing the product detects.
+// 5. The two views actually differ: the thing the product detects.
 check(
   "the two vantages disagree",
   served(asBrowser) && served(asScanner) &&

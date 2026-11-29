@@ -5,7 +5,7 @@ Order matters: Part A can run while Part B downloads.
 
 ---
 
-## Part A — Gemini Nano on this Mac
+## Part A: Gemini Nano on this Mac
 
 Your machine passes every requirement: Apple M5, 24 GB RAM, 390 GB free, macOS 26.5,
 Chrome 158. Chrome needs 22 GB free on the Chrome profile volume, and deletes the
@@ -13,7 +13,7 @@ model again if free space ever drops below 10 GB.
 
 The model is **not** bundled with Chrome. It downloads once, per browser profile, and
 is then shared by every page and extension. It is not installed from
-`chrome://on-device-internals` — that page is only for inspection. The download is
+`chrome://on-device-internals`: that page is only for inspection. The download is
 triggered from JavaScript.
 
 ### A1. Enable the multimodal flag
@@ -23,7 +23,7 @@ triggered from JavaScript.
 3. Click **Relaunch**.
 
 This is the flag Firebase's guide requires for image input. Chrome's own Prompt API
-page no longer mentions it, so it may already be the default in 158 — set it anyway,
+page no longer mentions it, so it may already be the default in 158: set it anyway,
 it is harmless.
 
 ### A2. Trigger the download
@@ -32,7 +32,7 @@ The API needs a real user gesture while the model is still missing, and a DevToo
 console command does not reliably count as one. So: click the page first, then run
 the command.
 
-1. Open any ordinary https page — `https://example.com` is fine.
+1. Open any ordinary https page: `https://example.com` is fine.
 2. **Click once on the page body.** This is the user gesture.
 3. Open DevTools (`Cmd+Option+I`) → **Console**.
 4. Check the current state:
@@ -67,7 +67,7 @@ Run this in the console. It must print `available`:
 await LanguageModel.availability({ expectedInputs: [{type:'text',languages:['en']},{type:'image'}], expectedOutputs: [{type:'text',languages:['en']}] })
 ```
 
-Pass the **same** options you will use at prompt time — that is Chrome's explicit
+Pass the **same** options you will use at prompt time: that is Chrome's explicit
 instruction, and plain `availability()` can say `available` while the image-input
 variant does not.
 
@@ -84,7 +84,7 @@ Chrome's documented troubleshooting, in order:
 1. Restart Chrome.
 2. Open `chrome://on-device-internals`.
 3. Open the **Broker State** tab and check there are no errors.
-4. Back in DevTools, run `await LanguageModel.availability()` again — it should say
+4. Back in DevTools, run `await LanguageModel.availability()` again: it should say
    `available`.
 5. If not, wait a while and repeat.
 
@@ -102,7 +102,7 @@ To test the "no model" path later, launch Chrome with an empty profile:
 
 ---
 
-## Part B — Firebase
+## Part B: Firebase
 
 Project: **`cloaked-98efd`**. Web app **`cloaked-web`** already exists.
 
@@ -111,9 +111,9 @@ Project: **`cloaked-98efd`**. Web app **`cloaked-web`** already exists.
 > yet, which is step B7. The app itself is registered and AI Logic is on.
 
 Console labels below are current as of 29 Nov 2026. Firebase renamed several
-sections recently — it is **Security > App Check**, not Build.
+sections recently: it is **Security > App Check**, not Build.
 
-### B1. Project and AI Logic — DONE
+### B1. Project and AI Logic: DONE
 
 Project created, AI Logic enabled with the Gemini Developer API, `cloaked-web`
 registered. Nothing further here.
@@ -129,14 +129,14 @@ Scroll to **Your apps**, select **cloaked-web**, choose the **Config** radio but
 Copy the whole `firebaseConfig` object and paste it into `src/shared/firebase-config.js`
 (I create that file with a stub; replace the stub's contents).
 
-This config is not a secret — it ships in every Firebase web app, and App Check is
-what actually guards access — so it is committed to the repo deliberately.
+This config is not a secret: it ships in every Firebase web app, and App Check is
+what actually guards access: so it is committed to the repo deliberately.
 
 ### B3. Blaze, then spend caps
 
 > **"Billing account ... is not open"** is not the same as "not linked". The
 > account is attached to the project but closed, suspended, or still pending
-> verification — and the Firebase console will happily show it as linked
+> verification: and the Firebase console will happily show it as linked
 > anyway. If you have more than one billing account, the project may be
 > linked to the wrong one. Check which accounts are actually open:
 >
@@ -199,7 +199,7 @@ Create one parameter so the section exists; I add the rest from code.
 
 Then **Publish changes**.
 
-### B7. App Check — this is the "Unregistered" you saw
+### B7. App Check: this is the "Unregistered" you saw
 
 https://console.firebase.google.com/project/cloaked-98efd/appcheck
 
@@ -208,18 +208,18 @@ https://console.firebase.google.com/project/cloaked-98efd/appcheck
 1. **Apps** tab → find `cloaked-web` → **⋮** overflow menu → **Manage debug tokens**.
 2. **Add debug token**, name it `local-dev`, let Firebase generate the value.
 3. Save the string into `.env.local` in the repo root as
-   `VITE_APPCHECK_DEBUG_TOKEN=...`. That file is gitignored. Never commit it —
+   `VITE_APPCHECK_DEBUG_TOKEN=...`. That file is gitignored. Never commit it -
    Firebase says to delete a leaked token immediately, and the rules forbid secrets
    in the repo.
 
 **B7b. reCAPTCHA Enterprise key for the hosted console:**
 
-1. https://console.cloud.google.com/security/recaptcha?project=cloaked-98efd — this
+1. https://console.cloud.google.com/security/recaptcha?project=cloaked-98efd: this
    is the **Fraud Defense** page. Enable the reCAPTCHA Enterprise API if prompted.
 2. **Create key**. Display name `cloaked-console`. Application type **Web**.
 3. Leave **Disable domain verification** OFF.
 4. Domains: add `cloaked-98efd.web.app` and `cloaked-98efd.firebaseapp.com`.
-5. **Do not add `localhost`** — the docs call this out specifically; the debug token
+5. **Do not add `localhost`**: the docs call this out specifically; the debug token
    is the supported way to work locally.
 6. Do **not** enable **Will you use challenges?** App Check needs a score-based key
    so users never see a puzzle.
@@ -275,7 +275,7 @@ gcloud config set project cloaked-98efd
 ```
 
 **Enable the APIs first.** The default compute service account is created as a
-side effect of enabling the Compute Engine API — it does not exist in a fresh
+side effect of enabling the Compute Engine API: it does not exist in a fresh
 project, so granting it a role beforehand fails with "Service account ... does
 not exist". Billing must already be linked for these to enable at all:
 
@@ -292,7 +292,7 @@ gcloud projects add-iam-policy-binding cloaked-98efd --member="serviceAccount:73
 
 Firebase's docs call a missing Cloud Build role "the most common reason a
 first deploy of your function fails". When it bites, the error usually blames
-an organization policy — read past that, the cause is almost always this.
+an organization policy: read past that, the cause is almost always this.
 
 ---
 

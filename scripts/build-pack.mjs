@@ -69,7 +69,7 @@ async function fetchFeed(feed) {
     });
     clearTimeout(timer);
     if (!res.ok) {
-      console.warn(`  ${feed.name}: HTTP ${res.status} — skipped`);
+      console.warn(`  ${feed.name}: HTTP ${res.status}: skipped`);
       return [];
     }
     const text = await res.text();
@@ -78,7 +78,7 @@ async function fetchFeed(feed) {
     return hosts;
   } catch (err) {
     clearTimeout(timer);
-    console.warn(`  ${feed.name}: ${err?.message || err} — skipped`);
+    console.warn(`  ${feed.name}: ${err?.message || err}: skipped`);
     return [];
   }
 }

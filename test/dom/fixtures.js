@@ -2,7 +2,7 @@
 //
 // These run in a real browser rather than a DOM shim on purpose: the trigger
 // depends on getBoundingClientRect and getComputedStyle to decide whether a
-// field is actually visible, and a shim returns zeros for both — every field
+// field is actually visible, and a shim returns zeros for both: every field
 // would read as hidden and every test would pass for the wrong reason.
 
 export const FIXTURES = [
@@ -77,7 +77,7 @@ export const FIXTURES = [
     expect: { kinds: ["credential"], signals: ["D_EMAIL_PREFILLED"] },
   },
   {
-    name: "BENIGN — article with a search box",
+    name: "BENIGN: article with a search box",
     url: "https://news.example.com/article/1",
     html: `<h1>A perfectly ordinary article</h1>
       <p>Nothing here asks for anything. Read on.</p>
@@ -85,21 +85,21 @@ export const FIXTURES = [
     expect: { kinds: [], signals: [] },
   },
   {
-    name: "BENIGN — newsletter signup, email only",
+    name: "BENIGN: newsletter signup, email only",
     url: "https://blog.example.com/",
     html: `<form action="/subscribe"><input type="email" name="email" placeholder="Your email">
       <button>Subscribe</button></form>`,
     expect: { kinds: [], signals: [] },
   },
   {
-    name: "BENIGN — hidden password field must not trigger",
+    name: "BENIGN: hidden password field must not trigger",
     url: "https://shop.example.com/cart",
     html: `<form action="/cart"><input type="password" name="p" style="display:none">
       <input type="text" name="qty"></form>`,
     expect: { kinds: [], signals: [] },
   },
   {
-    name: "BENIGN — support article describing PowerShell",
+    name: "BENIGN: support article describing PowerShell",
     url: "https://docs.example.com/kb/powershell",
     html: `<h1>Running a PowerShell command</h1>
       <p>Open the Start menu and type powershell, then run the command below.</p>
@@ -113,7 +113,7 @@ export const FIXTURES = [
     expect: { kinds: ["credential"], signals: ["B_RAW_IP_HOST", "B_INSECURE_ORIGIN"] },
   },
   {
-    name: "LIVE — the deployed fixture, as a browser receives it",
+    name: "LIVE: the deployed fixture, as a browser receives it",
     url: "https://cloaked-fixture.cloaked-hybridai.workers.dev/fixture/buildhybridai/?e=you@example.com",
     html: `
   <div class="sheet"><div class="brand"><span class="mark">N</span><b>Northwind Freight</b></div>

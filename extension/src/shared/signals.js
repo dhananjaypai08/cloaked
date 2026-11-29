@@ -1,4 +1,4 @@
-// Families B, C and D — deterministic signals. No model, no network.
+// Families B, C and D: deterministic signals. No model, no network.
 // Must complete inside DETERMINISTIC_BUDGET_MS.
 
 import {

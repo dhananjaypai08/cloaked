@@ -5,7 +5,7 @@
 // Nano download requires user activation, and activation does NOT survive
 // being forwarded through chrome.runtime. A click in the onboarding page, sent
 // to the service worker, forwarded to the offscreen document and acted on
-// there, arrives with no activation at all — and an offscreen document can
+// there, arrives with no activation at all: and an offscreen document can
 // never be focused, so it can never supply its own. The download has to be
 // started from inside the click handler, in a focusable page.
 
@@ -24,7 +24,7 @@ const DEBUG_TOKEN = typeof __APPCHECK_DEBUG_TOKEN__ === "string" ? __APPCHECK_DE
  */
 export function initFirebase() {
   if (!isConfigured()) {
-    throw new Error("This build has no Firebase config — see SETUP.md step B2");
+    throw new Error("This build has no Firebase config: see SETUP.md step B2");
   }
   if (getApps().length) return { app: getApp() };
 

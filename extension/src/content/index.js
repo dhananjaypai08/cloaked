@@ -2,7 +2,7 @@
 //
 // Order matters. The interlock engages on the DETERMINISTIC trigger, before any
 // scoring and long before the model answers. Everything after it either keeps
-// the fields locked or releases them — there is no path that leaves a page
+// the fields locked or releases them: there is no path that leaves a page
 // blocked because something failed.
 
 import { INTERLOCK_TIMEOUT_MS, TIER } from "../shared/constants.js";
@@ -22,7 +22,7 @@ let lastSignature = "";
 // Resolved once, before anything can trigger.
 //
 // Without this the interlock engaged on EVERY non-private host and only then
-// asked the service worker, which consults the allowlist — so signing in to
+// asked the service worker, which consults the allowlist: so signing in to
 // Google, or to a bank, locked the password field for a full round trip every
 // single time. The allowlist has to be checked before the lock, not after it,
 // and locally, or the veto is worthless.
@@ -153,7 +153,7 @@ function apply(verdict) {
     case TIER.INTERLOCK:
       // Re-engage before showing anything.
       //
-      // An escalated verdict — the cloud view confirming cloaking — arrives
+      // An escalated verdict: the cloud view confirming cloaking: arrives
       // long after the 3s fail-open has released the fields. Without this the
       // overlay was drawn over fields the user could still type into and
       // submit, which is the one outcome the interlock exists to prevent.
@@ -185,7 +185,7 @@ function tick() {
   analyse(result);
 }
 
-// The service worker can push a later verdict — the cloud second opinion, or a
+// The service worker can push a later verdict: the cloud second opinion, or a
 // threat-list entry that arrived after the page loaded.
 // A later verdict pushed from the service worker, such as a threat-list entry
 // that arrived after this page loaded.

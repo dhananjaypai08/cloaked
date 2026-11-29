@@ -33,7 +33,7 @@ export const DECEPTION_CUE_VALUES = [
 
 export const RISK_VALUES = ["benign", "suspicious", "malicious"];
 
-/** Plain JSON Schema — what Chrome's Prompt API takes as responseConstraint. */
+/** Plain JSON Schema: what Chrome's Prompt API takes as responseConstraint. */
 export const PERCEPTION_JSON_SCHEMA = {
   type: "object",
   properties: {

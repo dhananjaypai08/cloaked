@@ -66,7 +66,7 @@ if (!verdict) {
     $("reasons-wrap").hidden = false;
     for (const r of verdict.reasons.slice(0, 6)) {
       const li = document.createElement("li");
-      li.textContent = r; // textContent only — model output is untrusted
+      li.textContent = r; // textContent only: model output is untrusted
       $("reasons").append(li);
     }
   }
@@ -99,6 +99,6 @@ $("setup").addEventListener("click", () => {
 
 $("report").addEventListener("click", async () => {
   if (host) await chrome.runtime.sendMessage({ type: "TRUST_HOST", host }).catch(() => {});
-  $("report").textContent = "Thanks — unblocked here";
+  $("report").textContent = "Thanks: unblocked here";
   $("report").disabled = true;
 });

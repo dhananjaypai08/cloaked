@@ -1,5 +1,5 @@
 // reCAPTCHA Enterprise site key, injected at build time from .env.local
-// (RECAPTCHA_SITE_KEY=...). Created on the Google Cloud "Fraud Defense" page —
+// (RECAPTCHA_SITE_KEY=...). Created on the Google Cloud "Fraud Defense" page -
 // see SETUP.md step B7b.
 //
 // A site key is public by design, but it is kept out of the repository for the

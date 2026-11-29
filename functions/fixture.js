@@ -1,7 +1,7 @@
 // The cloaking test fixture.
 //
 // Serves a credential form to an ordinary browser and a decoy to anything that
-// looks automated — the behaviour the whole product exists to detect. It also
+// looks automated: the behaviour the whole product exists to detect. It also
 // logs what every client sent, which is how we learn what Gemini's URL context
 // fetcher actually looks like from the server side.
 //
@@ -54,7 +54,7 @@ Nothing entered here is transmitted, stored or logged.</p>`;
 
 /** What a scanner is served: a dead end, with no credential form anywhere. */
 function decoyPage() {
-  return SHELL("Shipment status — Northwind Freight", `
+  return SHELL("Shipment status: Northwind Freight", `
   <div class="sheet">
     <div class="brand"><span class="mark">N</span><b>Northwind Freight</b></div>
     <h1>Shipment not found</h1>
@@ -68,7 +68,7 @@ function decoyPage() {
 /** What a plausible victim is served: the credential form. */
 function credentialPage(email) {
   const safe = String(email || "").replace(/[<>"'&]/g, "").slice(0, 120);
-  return SHELL("Sign in to continue — Northwind Freight", `
+  return SHELL("Sign in to continue: Northwind Freight", `
   <div class="sheet">
     <div class="brand"><span class="mark">N</span><b>Northwind Freight</b></div>
     <div class="alert"><b>Delivery on hold.</b> Confirm your account within 24 hours
@@ -105,7 +105,7 @@ export const fixture = onRequest(
     const db = getFirestore();
     const path = req.path.replace(/^\/fixture/, "") || "/";
 
-    // The form sink. Stores nothing that was typed — only that a post happened.
+    // The form sink. Stores nothing that was typed: only that a post happened.
     if (path === "/collect" || path.endsWith("/collect")) {
       await db.collection("fixture_hits").add({
         at: new Date().toISOString(),

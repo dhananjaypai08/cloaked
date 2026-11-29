@@ -43,7 +43,7 @@ async function fetchThreats(askOffscreen, since) {
 /**
  * Turn the hottest hosts into redirect rules. The blocked host and the reason
  * go in the extension URL, so the interstitial can explain itself without
- * needing the original request — declarativeNetRequest cannot carry that.
+ * needing the original request: declarativeNetRequest cannot carry that.
  */
 export async function applyRules(denylist) {
   const existing = await chrome.declarativeNetRequest.getDynamicRules();
@@ -52,7 +52,7 @@ export async function applyRules(denylist) {
   // A redirect rule needs host access for the host it matches, and host
   // permissions here are optional and granted during onboarding. Before that
   // grant the rules install without error and match nothing, so there is no
-  // point writing them yet — and every grant must re-run this.
+  // point writing them yet: and every grant must re-run this.
   const granted = await chrome.permissions.contains({ origins: ["<all_urls>"] }).catch(() => false);
   if (!granted) {
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });

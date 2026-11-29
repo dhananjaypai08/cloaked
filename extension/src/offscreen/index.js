@@ -30,8 +30,8 @@ let state = {
 
 function init() {
   if (state.ready) return state;
-  // Only a missing config is permanent. Anything else may be transient — no
-  // network at startup, say — so a later call is allowed to try again rather
+  // Only a missing config is permanent. Anything else may be transient: no
+  // network at startup, say: so a later call is allowed to try again rather
   // than leaving the engine dead for the life of the document.
   if (state.fatal) return state;
   state.error = null;
@@ -41,7 +41,7 @@ function init() {
     const app = initializeApp(firebaseConfig);
 
     // With a debug token set, the SDK exchanges that token and never calls the
-    // provider — but initializeAppCheck still requires one, so this is a stub.
+    // provider: but initializeAppCheck still requires one, so this is a stub.
     initializeAppCheck(app, {
       provider: new CustomProvider({
         getToken: () => Promise.resolve({ token: "", expireTimeMillis: Date.now() + 3_600_000 }),

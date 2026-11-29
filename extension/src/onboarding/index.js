@@ -31,7 +31,7 @@ async function refreshModel() {
 
   switch (availability) {
     case "available":
-      statusEl.textContent = "Ready — running on this device";
+      statusEl.textContent = "Ready: running on this device";
       btn.disabled = true;
       btn.textContent = "Model ready";
       $("step-model").classList.add("done");
@@ -61,7 +61,7 @@ $("grant").addEventListener("click", async () => {
   // Must be called directly from the click, with no await before it.
   const granted = await chrome.permissions.request(HOST_PERMISSION);
   if (!granted) {
-    $("perm-status").textContent = "Declined — Cloaked cannot protect pages without this";
+    $("perm-status").textContent = "Declined: Cloaked cannot protect pages without this";
     return;
   }
   await refreshPermission();

@@ -38,7 +38,7 @@ test("a denylist hit blocks without consulting anything else", () => {
 
 // The property the whole design rests on: page content reaches the model, and
 // the model's answer must never be able to reduce enforcement.
-test("MONOTONIC — no model output can lower the tier below the deterministic floor", () => {
+test("MONOTONIC: no model output can lower the tier below the deterministic floor", () => {
   const deterministicSets = [
     [],
     ["B_ABUSED_INFRA"],
@@ -87,12 +87,12 @@ test("every fired signal carries a human-readable reason", () => {
   }
 });
 
-test("REGRESSION — a host the user trusts is not blocked by the denylist", () => {
+test("REGRESSION: a host the user trusts is not blocked by the denylist", () => {
   // The bug: the denylist bracket was evaluated before the allowlist veto, and
   // userTrusted is folded into the allowlist. So "proceed anyway" and "unlock
   // for this site" wrote the choice to storage and then changed nothing,
   // because the host was still on the denylist.
-  // NB: not a .test host — that is a private TLD and would be vetoed one
+  // NB: not a .test host: that is a private TLD and would be vetoed one
   // bracket earlier, which would make this pass for the wrong reason.
   const policy = { denylistHit: true, allowlist: ["phish.pages.dev"] };
   const r = fuse({ host: "phish.pages.dev", solicitations: ["credential"], deterministic: [], policy });

@@ -4,12 +4,12 @@ There are two paths, and the second needs no payment card.
 
 | | Needs Blaze | What runs where |
 |---|---|---|
-| **A — all Firebase** | yes | Cloud Functions host the adjudicator and the fixture |
-| **B — no billing** | no | Adjudicator in GitHub Actions, fixture on Cloudflare Workers |
+| **A: all Firebase** | yes | Cloud Functions host the adjudicator and the fixture |
+| **B: no billing** | no | Adjudicator in GitHub Actions, fixture on Cloudflare Workers |
 
-Everything else — the extension, on-device inference, the cloud observer
+Everything else: the extension, on-device inference, the cloud observer
 through AI Logic, Firestore, Auth, Remote Config, App Check, Hosting and the
-threat pack — runs identically on either, and on the Spark free tier.
+threat pack: runs identically on either, and on the Spark free tier.
 
 Path B is not a lesser version of the trust model. The adjudicator still runs
 where no client can reach it, with an Admin SDK credential that bypasses the
@@ -19,7 +19,7 @@ instead of firing on a Firestore trigger.
 
 ---
 
-# Path B — no billing account
+# Path B: no billing account
 
 ## 1. The console and the pack
 
@@ -44,7 +44,7 @@ The demo URL is then
 
 ## 3. The adjudicator, in GitHub Actions
 
-Create a service account key — this works on Spark:
+Create a service account key: this works on Spark:
 
 ```bash
 open "https://console.firebase.google.com/project/cloaked-98efd/settings/serviceaccounts/adminsdk"
@@ -80,7 +80,7 @@ npm run smoke -- --fixture cloaked-fixture.<your-subdomain>.workers.dev
 
 ---
 
-# Path A — all Firebase
+# Path A: all Firebase
 
 Everything below needs `firebase login`. After that `npm run deploy` repeats it.
 
@@ -172,7 +172,7 @@ page rather than the decoy. The demonstration would then be showing a missing
 token rather than real cloaking.
 
 The `?e=` parameter pre-fills the victim's address, the way a targeted kit
-does. It is dropped before the URL leaves the device, which is correct — the
+does. It is dropped before the URL leaves the device, which is correct: the
 cloaking behaviour does not depend on it.
 
 Set your own token rather than keeping the default. Firebase reads
@@ -183,12 +183,12 @@ cp functions/.env.example functions/.env
 ```
 
 Then edit `FIXTURE_TOKEN` in `functions/.env` and redeploy. (Not
-`functions:secrets:set` — a secret has to be declared in the function
+`functions:secrets:set`: a secret has to be declared in the function
 definition, and a demo token does not need Secret Manager.)
 
 It also logs what every client sent to the `fixture_hits` collection, which is
 how we find out what Gemini's URL context fetcher looks like from the server
-side — the one thing in this design that could not be settled from the docs.
+side: the one thing in this design that could not be settled from the docs.
 
 To read that back after pointing the cloud observer at the fixture:
 

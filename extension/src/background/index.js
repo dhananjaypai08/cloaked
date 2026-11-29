@@ -105,7 +105,7 @@ async function analyse(payload, sender) {
   const fusionPolicy = policyForFusion(policy, host);
 
   // A host the user explicitly trusted is left alone, even if it is on the
-  // denylist — otherwise "proceed anyway" is recorded and then ignored.
+  // denylist: otherwise "proceed anyway" is recorded and then ignored.
   if (policy.userTrusted.includes(host)) {
     return { tier: TIER.ALLOW, score: 0, reasons: [], fired: [], host, vetoed: true };
   }
@@ -132,7 +132,7 @@ async function analyse(payload, sender) {
   if (floorVerdict.vetoed) return { ...floorVerdict, host };
 
   // Ask the model. Per the design, Nano always renders the verdict when the
-  // page asks for something sensitive — the deterministic signals go in as
+  // page asks for something sensitive: the deterministic signals go in as
   // evidence rather than running as a parallel heuristic path.
   let perception = null;
   let inferenceSource = null;
@@ -385,12 +385,12 @@ async function secondVantage({ url, host, verdict }, sender) {
         //
         // The adjudicator has to fetch the page it is adjudicating. A hash
         // cannot be fetched, and probing the host root would adjudicate a
-        // different page — for most phishing URLs, a page that does not exist
+        // different page: for most phishing URLs, a page that does not exist
         // or a harmless landing page, which would read as cloaking.
         //
         // The trade-off is bounded: a sighting is only ever emitted for a page
-        // that already reached interlock, and the query string — where a
-        // targeted kit carries the victim's address — never leaves the device.
+        // that already reached interlock, and the query string: where a
+        // targeted kit carries the victim's address: never leaves the device.
         path: safePath(url),
         path_hash: await hashPath(url),
         signals: (verdict.fired || []).map((f) => f.id),

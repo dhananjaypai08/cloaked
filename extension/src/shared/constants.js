@@ -40,11 +40,11 @@ export const SOLICITATION = {
  *   A solicitation · B host/URL lexical · C form/exfiltration
  *   D anti-analysis · E deception (model) · F reputation · G vantage differential
  *
- * `weight` is additive. Families A–D and F are deterministic and set a floor the
+ * `weight` is additive. Families A-D and F are deterministic and set a floor the
  * model cannot argue below; family E can only raise the score.
  */
 export const SIGNALS = {
-  // B — host and URL lexical
+  // B: host and URL lexical
   B_RAW_IP_HOST:        { family: "B", weight: 3,   label: "Credential form served from a bare IP address" },
   B_PUNYCODE_HOST:      { family: "B", weight: 3,   label: "Hostname uses punycode, which can imitate another name" },
   B_DEEP_SUBDOMAIN:     { family: "B", weight: 2,   label: "Unusually deep subdomain nesting" },
@@ -54,20 +54,20 @@ export const SIGNALS = {
   B_INSECURE_ORIGIN:    { family: "B", weight: 3,   label: "Password field on an unencrypted connection" },
   B_OPAQUE_ORIGIN:      { family: "B", weight: 3,   label: "Page served from a local file or inline data, not a website" },
 
-  // C — form and exfiltration
+  // C: form and exfiltration
   C_CROSS_ORIGIN_FORM:  { family: "C", weight: 3,   label: "Form submits to a different site than the one you are on" },
   C_BOT_API_EXFIL:      { family: "C", weight: 5,   label: "Page sends data to a messaging-bot API" },
   C_WEBHOOK_EXFIL:      { family: "C", weight: 4,   label: "Page sends data to a throwaway webhook collector" },
   C_NO_FORM_ACTION:     { family: "C", weight: 0.5, label: "Credentials handled by script rather than a normal form" },
 
-  // D — anti-analysis
+  // D: anti-analysis
   D_DEBUGGER_TRAP:      { family: "D", weight: 2,   label: "Page tries to block developer tools" },
   D_CONTEXTMENU_BLOCK:  { family: "D", weight: 1,   label: "Right-click menu disabled" },
   D_OBFUSCATED_SCRIPT:  { family: "D", weight: 1.5, label: "Heavily obfuscated script on the page" },
   D_CHALLENGE_GATE:     { family: "D", weight: 2,   label: "A challenge gate sits in front of the credential form" },
   D_EMAIL_PREFILLED:    { family: "D", weight: 3,   label: "Your email address was pre-filled from the link you followed" },
 
-  // E — deception, from the on-device model only. Raises, never lowers.
+  // E: deception, from the on-device model only. Raises, never lowers.
   E_ENTITY_HOST_MISMATCH: { family: "E", weight: 4, label: "Page claims to be one company but is hosted somewhere unrelated" },
   E_FAKE_BROWSER_CHROME:  { family: "E", weight: 4, label: "Fake browser window drawn inside the page" },
   E_FAKE_CAPTCHA:         { family: "E", weight: 4, label: "Fake verification step instructing you to run a command" },
@@ -77,18 +77,18 @@ export const SIGNALS = {
   E_MODEL_MALICIOUS:      { family: "E", weight: 3, label: "On-device model judged this page malicious" },
   E_MODEL_SUSPICIOUS:     { family: "E", weight: 1, label: "On-device model judged this page suspicious" },
 
-  // F — reputation, from the synced pack
+  // F: reputation, from the synced pack
   F_DENYLIST_HIT:       { family: "F", weight: 100, label: "Host is on the shared threat list" },
   F_KIT_FINGERPRINT:    { family: "F", weight: 6,   label: "Page matches a known phishing kit" },
   F_IOC_ENDPOINT:       { family: "F", weight: 5,   label: "Sends data to an endpoint seen in other phishing pages" },
 
-  // G — vantage differential, written by the server after corroboration
+  // G: vantage differential, written by the server after corroboration
   G_CLOAKED:            { family: "G", weight: 6,   label: "A scanner at the same address is served a different page" },
   G_IMPERSONATION:      { family: "G", weight: 6,   label: "Claimed brand's real domain is not this one" },
 };
 
 // Infrastructure that is legitimate but disproportionately abused. A match is a
-// weak signal on its own — never enough to block by itself.
+// weak signal on its own: never enough to block by itself.
 export const ABUSED_INFRA = [
   "pages.dev", "workers.dev", "web.app", "firebaseapp.com", "vercel.app",
   "netlify.app", "glitch.me", "repl.co", "replit.dev", "github.io", "gitlab.io",

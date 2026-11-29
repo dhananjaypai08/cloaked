@@ -9,7 +9,7 @@ import { isPrivateHost, registrableDomain } from "../extension/src/shared/hosts.
 
 const PACK = "console/public/pack.json";
 const pack = existsSync(PACK) ? JSON.parse(readFileSync(PACK, "utf8")) : null;
-const skip = pack ? false : "no pack built — run: node scripts/build-pack.mjs";
+const skip = pack ? false : "no pack built: run: node scripts/build-pack.mjs";
 
 test("the allowlist is well formed and free of duplicates", () => {
   const seen = new Set();

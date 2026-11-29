@@ -60,7 +60,7 @@ test("a client that does not ask for HTML is cloaked", () => {
   assert.ok(looksAutomated({ ...CHROME, accept: "*/*" }), "*/* is what fetch sends, not a navigation");
 });
 
-test("REGRESSION — anything built on fetch() is cloaked", () => {
+test("REGRESSION: anything built on fetch() is cloaked", () => {
   // Found live: the deployed fixture served the real credential form to
   // Node's fetch. The check only tested whether the Sec-Fetch headers
   // existed, and fetch() sends Sec-Fetch-Mode: cors, so it passed. Verified
@@ -96,7 +96,7 @@ test("an automated client with the SAME url gets the decoy", () => {
   assert.equal(route("/fixture/buildhybridai/", TOKEN, true), "decoy");
 });
 
-test("REGRESSION — the token survives query-string stripping", () => {
+test("REGRESSION: the token survives query-string stripping", () => {
   // The extension removes the query before handing the URL to the cloud
   // observer. A ?demo= token would be dropped, the crawler would get the gate
   // page, and the difference would be a missing token rather than cloaking.
@@ -119,7 +119,7 @@ test("the form sink is reachable regardless of token or client", () => {
 });
 
 test("the adjudicator's own fetch is treated as automated", () => {
-  // It sends no Sec-Fetch-* headers, so it must be served the decoy — this is
+  // It sends no Sec-Fetch-* headers, so it must be served the decoy: this is
   // what makes the server-side verification agree with the cloud observer.
   const adjudicator = {
     userAgent: "CloakedAdjudicator/0.1 (+https://github.com/dhananjaypai08/cloaked)",

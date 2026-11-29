@@ -1,6 +1,6 @@
 // Host classification. Used before anything is scored, reported or broadcast.
 
-// Two-part public suffixes we care about. Not the full PSL — that is 200 KB and
+// Two-part public suffixes we care about. Not the full PSL: that is 200 KB and
 // this only needs to be right enough to group subdomains of a registrable domain.
 const TWO_PART_SUFFIXES = new Set([
   "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk", "net.uk",

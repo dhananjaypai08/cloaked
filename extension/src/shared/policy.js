@@ -34,7 +34,7 @@ export const BUILTIN_ALLOWLIST = [
   "npmjs.com", "www.npmjs.com", "pypi.org", "hub.docker.com",
   "stackoverflow.com", "www.cloudflare.com", "dash.cloudflare.com",
 
-  // Banking and payments — a wrong block here is especially costly
+  // Banking and payments: a wrong block here is especially costly
   "www.chase.com", "www.bankofamerica.com", "www.wellsfargo.com",
   "www.citi.com", "www.capitalone.com", "www.usbank.com",
   "www.hsbc.co.uk", "www.barclays.co.uk", "www.lloydsbank.com",
@@ -54,7 +54,7 @@ export const BUILTIN_ALLOWLIST = [
   "www.incometax.gov.in", "eportal.incometax.gov.in", "www.uidai.gov.in",
   "www.gov.uk", "www.irs.gov", "www.ssa.gov", "www.gst.gov.in",
 
-  // Crypto — heavily impersonated, so the real hosts matter
+  // Crypto: heavily impersonated, so the real hosts matter
   "www.coinbase.com", "accounts.binance.com", "www.binance.com",
   "www.kraken.com", "wallet.coinbase.com", "metamask.io",
 

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Cloaked — evasive phishing defence",
+  "name": "Cloaked: evasive phishing defence",
   "version": "0.1.0",
-  "description": "Judges the page you are actually looking at, on-device, the moment it asks for credentials — then compares it with what a scanner is served.",
+  "description": "Judges the page you are actually looking at, on-device, the moment it asks for credentials: then compares it with what a scanner is served.",
   "minimum_chrome_version": "138",
   "background": {
     "service_worker": "background.js",

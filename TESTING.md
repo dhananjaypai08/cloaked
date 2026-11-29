@@ -55,7 +55,7 @@ Nothing needs a billing account.
 
 ---
 
-## Test 1 — the infrastructure (30 seconds)
+## Test 1: the infrastructure (30 seconds)
 
 ```bash
 npm run smoke -- --fixture cloaked-fixture.cloaked-hybridai.workers.dev
@@ -65,7 +65,7 @@ npm run smoke -- --fixture cloaked-fixture.cloaked-hybridai.workers.dev
 live, and the fixture really does serve different content to a browser and to
 a scanner.
 
-## Test 2 — the extension (5 minutes)
+## Test 2: the extension (5 minutes)
 
 **Load it.** `chrome://extensions` → Developer mode on → **Load unpacked** →
 pick the `dist/` folder. Onboarding opens by itself.
@@ -92,10 +92,10 @@ You should see, in order:
 4. A few seconds later the cloud view returns and the verdict may rise.
 
 **A control, to check it isn't just flagging everything:** open any normal
-sign-in page — Google, GitHub, your bank. Nothing should lock, and nothing
+sign-in page: Google, GitHub, your bank. Nothing should lock, and nothing
 should be sent. Those hosts are on the allowlist and are skipped entirely.
 
-## Test 3 — the shared list (20 minutes, or on demand)
+## Test 3: the shared list (20 minutes, or on demand)
 
 The adjudicator polls every 15 minutes. To run it immediately:
 
@@ -107,7 +107,7 @@ gh workflow run adjudicate.yml
 gh run watch
 ```
 
-Then reload the console's threat board — the fixture's host should appear.
+Then reload the console's threat board: the fixture's host should appear.
 
 To see what it decided without writing anything:
 
@@ -115,7 +115,7 @@ To see what it decided without writing anything:
 GOOGLE_APPLICATION_CREDENTIALS=~/Downloads/<your-key>.json npm run adjudicate:dry
 ```
 
-## Test 4 — offline
+## Test 4: offline
 
 Turn off Wi-Fi, reload the fixture. It should still be blocked: the model and
 the threat list are both local.
@@ -125,7 +125,7 @@ the threat list are both local.
 ## What the cloud fetcher actually sees
 
 Every request to the fixture is logged. This is how to find out what Gemini's
-URL context tool sends — whether it identifies itself, and whether it fetches
+URL context tool sends: whether it identifies itself, and whether it fetches
 live at all:
 
 ```bash
@@ -142,9 +142,9 @@ headers, and which page it was served.
 
 | Symptom | Cause |
 |---|---|
-| Nothing locks anywhere | Site access not granted — rerun onboarding |
+| Nothing locks anywhere | Site access not granted: rerun onboarding |
 | Locks but no on-device badge | Model not downloaded; it fell back to the cloud |
 | "could not read this tab" in the popup | Extension reloaded; reload the page too |
 | Threat board empty | Nothing adjudicated yet, or telemetry is off |
-| Link check fails | App Check — see SETUP.md B7 |
+| Link check fails | App Check: see SETUP.md B7 |
 | Nothing is ever reported | Anonymous auth not enabled in Firebase |

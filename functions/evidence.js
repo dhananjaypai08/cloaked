@@ -11,7 +11,7 @@ const MAX_REDIRECTS = 8;
 
 /**
  * Follow the redirect chain by hand so we can see every hop, the final host and
- * the real status code — none of which the URL context tool exposes.
+ * the real status code: none of which the URL context tool exposes.
  *
  * Refuses to fetch anything private: an adjudicator that will fetch arbitrary
  * client-supplied URLs is a server-side request forgery primitive.

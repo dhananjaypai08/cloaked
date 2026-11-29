@@ -16,7 +16,7 @@ export function firebaseConfigDefine() {
   const raw = envLocal("FIREBASE_CONFIG");
   if (!raw) {
     console.warn(
-      "no FIREBASE_CONFIG in .env.local — the build will run but Firebase calls will not.\n" +
+      "no FIREBASE_CONFIG in .env.local: the build will run but Firebase calls will not.\n" +
       "  copy firebase-config.example.json into .env.local as one line: FIREBASE_CONFIG={...}"
     );
     return "null";
@@ -24,7 +24,7 @@ export function firebaseConfigDefine() {
   try {
     return JSON.stringify(JSON.parse(raw));
   } catch {
-    console.warn("FIREBASE_CONFIG in .env.local is not valid JSON — ignoring it");
+    console.warn("FIREBASE_CONFIG in .env.local is not valid JSON: ignoring it");
     return "null";
   }
 }

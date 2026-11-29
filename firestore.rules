@@ -2,8 +2,8 @@ rules_version = '2';
 
 // The design rule: no client-supplied claim reaches another device's
 // enforcement path without server-side corroboration. Clients may ONLY create
-// sightings and feedback. Everything that drives enforcement elsewhere —
-// cloud_views and threats — is written by Cloud Functions, which bypass these
+// sightings and feedback. Everything that drives enforcement elsewhere -
+// cloud_views and threats: is written by Cloud Functions, which bypass these
 // rules via the Admin SDK.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -15,7 +15,7 @@ service cloud.firestore {
     function minimised(d) {
       // A sighting carries the host and the path, because the adjudicator has
       // to fetch the page it is adjudicating. It must never carry page
-      // content, a screenshot, the query string or the fragment — the query
+      // content, a screenshot, the query string or the fragment: the query
       // is where a targeted kit puts the victim's address.
       return d.keys().hasOnly([
         'host', 'path', 'path_hash', 'signals', 'local_score', 'tier', 'reporter',

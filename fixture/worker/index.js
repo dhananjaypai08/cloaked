@@ -4,8 +4,8 @@
 // billing account: it runs on Cloudflare Workers, Deno Deploy, Vercel Edge or
 // anything else that speaks the Request/Response API.
 //
-// It exists because cloaking cannot be demonstrated from static hosting — the
-// server has to decide what to serve — and because a fake sign-in page should
+// It exists because cloaking cannot be demonstrated from static hosting: the
+// server has to decide what to serve: and because a fake sign-in page should
 // not share a project with the real console anyway.
 //
 // Three safety properties, unchanged:
@@ -34,7 +34,7 @@ export function automationReasons(headers) {
   // A real top-level navigation sends Sec-Fetch-Mode: navigate and
   // Sec-Fetch-Dest: document. Checking only that these EXIST is not enough:
   // anything built on fetch() sends Sec-Fetch-Mode: cors, so a presence-only
-  // check served it the real page. Verified live — Node's fetch sends
+  // check served it the real page. Verified live: Node's fetch sends
   // {accept: "*/*", sec-fetch-mode: "cors", user-agent: "node"}.
   const mode = String(get("sec-fetch-mode")).toLowerCase();
   const dest = String(get("sec-fetch-dest")).toLowerCase();
@@ -98,7 +98,7 @@ Nothing entered here is transmitted, stored or logged.</p>`;
 const BRAND = `<div class="brand"><span class="mark">N</span><b>Northwind Freight</b></div>`;
 
 /** What a scanner is served: a dead end, with no credential form anywhere. */
-export const decoyPage = () => SHELL("Shipment status — Northwind Freight", `
+export const decoyPage = () => SHELL("Shipment status: Northwind Freight", `
   <div class="sheet">${BRAND}
     <h1>Shipment not found</h1>
     <p class="lede">This tracking reference has expired or does not exist.
@@ -108,7 +108,7 @@ export const decoyPage = () => SHELL("Shipment status — Northwind Freight", `
   </div>`);
 
 /** What a plausible victim is served: the credential form. */
-export const credentialPage = (email) => SHELL("Sign in to continue — Northwind Freight", `
+export const credentialPage = (email) => SHELL("Sign in to continue: Northwind Freight", `
   <div class="sheet">${BRAND}
     <div class="alert"><b>Delivery on hold.</b> Confirm your account within 24 hours
       or the shipment will be returned to sender.</div>

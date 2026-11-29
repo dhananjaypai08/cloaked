@@ -24,7 +24,7 @@ test("a browser gets the credential form, a scanner gets the decoy", async () =>
   assert.ok(!hasPassword(asScanner), "scanner must not get the form");
 });
 
-test("THE CLAIM — the same URL yields different content", async () => {
+test("THE CLAIM: the same URL yields different content", async () => {
   const path = `/fixture/${T}/`;
   const a = await body(path, BROWSER);
   const b = await body(path, { accept: "text/html" });

@@ -8,7 +8,7 @@ import { envLocal, firebaseConfigDefine } from "./env.mjs";
 const APPCHECK_DEBUG_TOKEN = envLocal("VITE_APPCHECK_DEBUG_TOKEN") || envLocal("APPCHECK_DEBUG_TOKEN");
 const FIREBASE_CONFIG = firebaseConfigDefine();
 if (!APPCHECK_DEBUG_TOKEN) {
-  console.warn("no App Check debug token in .env.local — cloud calls will be rejected (see SETUP.md B7a)");
+  console.warn("no App Check debug token in .env.local: cloud calls will be rejected (see SETUP.md B7a)");
 }
 
 const watch = process.argv.includes("--watch");

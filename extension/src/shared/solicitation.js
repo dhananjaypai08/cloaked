@@ -1,4 +1,4 @@
-// Family A — what is this page actually asking for?
+// Family A: what is this page actually asking for?
 // Detection is intent-centric: a page qualifies by what it tries to extract,
 // whether or not it impersonates anyone.
 
@@ -43,8 +43,8 @@ function isVisible(el) {
 
 /**
  * @returns {{kinds: string[], fields: HTMLElement[], text: string}}
- *   kinds  — solicitation types found, from SOLICITATION
- *   fields — the elements the interlock must lock
+ *   kinds : solicitation types found, from SOLICITATION
+ *   fields: the elements the interlock must lock
  */
 export function detectSolicitation(doc = document) {
   const kinds = new Set();
@@ -56,7 +56,7 @@ export function detectSolicitation(doc = document) {
     (el) => !["hidden", "submit", "button", "checkbox", "radio", "range", "color"].includes((el.type || "").toLowerCase())
   );
 
-  // Credential — a visible password field is the canonical case.
+  // Credential: a visible password field is the canonical case.
   const passwords = inputs.filter((el) => (el.type || "").toLowerCase() === "password");
   const visiblePasswords = passwords.filter(isVisible);
   if (visiblePasswords.length) {

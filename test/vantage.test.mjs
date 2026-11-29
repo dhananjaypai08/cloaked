@@ -62,7 +62,7 @@ test("impersonation does NOT fire on the brand's own domain or its subdomains", 
   }
 });
 
-test("identity providers are exempt — an SSO page legitimately shows another brand", () => {
+test("identity providers are exempt: an SSO page legitimately shows another brand", () => {
   for (const host of ["accounts.google.com", "login.microsoftonline.com", "dev-1.okta.com"]) {
     const r = detectsImpersonation({
       host,
@@ -92,7 +92,7 @@ test("a page claiming no identity cannot impersonate", () => {
   assert.equal(r.fired, false);
 });
 
-test("REGRESSION — a bare crawler-visible login page produces no broadcast signal", () => {
+test("REGRESSION: a bare crawler-visible login page produces no broadcast signal", () => {
   // The bug this guards: scoring any login page the crawler can also see.
   // One forged sighting against a small company's real login page would have
   // blocked it on every device that synced the list.

@@ -80,7 +80,7 @@ test("three independent devices are evidence on their own", () => {
   assert.equal(r.class, "community");
 });
 
-test("REGRESSION — a normal login page the crawler can also see is never broadcast", () => {
+test("REGRESSION: a normal login page the crawler can also see is never broadcast", () => {
   const r = decide({
     host: "login.smallcompany.example",
     sighting: sighting(),
@@ -90,10 +90,10 @@ test("REGRESSION — a normal login page the crawler can also see is never broad
   assert.equal(r.broadcast, false);
 });
 
-test("REGRESSION — the adjudicator must probe the reported path, not the host root", () => {
+test("REGRESSION: the adjudicator must probe the reported path, not the host root", () => {
   // The bug: sightings carried only path_hash while the adjudicator read
   // sighting.path, so it fetched "/" instead of the reported page. For any
-  // phishing URL that is not at the root — nearly all of them — it adjudicated
+  // phishing URL that is not at the root: nearly all of them: it adjudicated
   // a different page, and a harmless landing page reads as cloaking.
   const sightingShape = {
     host: "x.pages.dev",
@@ -114,9 +114,9 @@ test("REGRESSION — the adjudicator must probe the reported path, not the host 
   assert.equal(resolve({ ...sightingShape, path: undefined }), "/");
 });
 
-test("REGRESSION — corroboration counts distinct reporters, not distinct reports", () => {
+test("REGRESSION: corroboration counts distinct reporters, not distinct reports", () => {
   // The bug: the count fell back to the Firestore document id when no reporter
-  // field existed — and none did. One person reloading a page three times read
+  // field existed: and none did. One person reloading a page three times read
   // as three independent devices agreeing, which is enough to block a host for
   // everyone on the shared list.
   const countDistinct = (docs) => {

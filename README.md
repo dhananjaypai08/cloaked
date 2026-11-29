@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="extension/public/icons/icon-128.png" width="64" alt="">
+<img src="console/public/mark.svg" width="72" alt="">
 
 # Cloaked
 
-**Evasive phishing defence that observes from the one vantage the kit cannot deceive — the session it is trying to harvest.**
+**Evasive phishing defence that observes from the one vantage an attacker cannot deceive: the session being attacked.**
 
 <sub>On-device Gemini Nano · cloud Gemini with URL context · Firebase AI Logic</sub>
 
@@ -18,7 +18,7 @@ Every URL blocklist rests on an unstated assumption: that a scanner can
 reproduce the artifact the victim receives. Reputation systems, crawler fleets,
 sandbox detonation and feed aggregation all inherit it.
 
-Evasive delivery severs it. The kit decides what to return per request — ASN
+Evasive delivery severs it. The kit decides what to return per request: ASN
 and geo filtering, user-agent and automation fingerprinting, referrer and
 single-use token gating, a traffic distribution system in front of the lure, a
 challenge interstitial that automation cannot clear. The scanner is served a
@@ -39,7 +39,7 @@ flowchart LR
 ```
 
 This is not a niche technique. Microsoft recorded over 100 million
-CAPTCHA-gated phishing attacks between July 2025 and June 2026 — a single
+CAPTCHA-gated phishing attacks between July 2025 and June 2026: a single
 gating pattern, and one that defeats fetch-and-classify by construction.
 
 The consequence is structural rather than incremental: when the artifact is
@@ -68,7 +68,7 @@ flowchart TB
 
 Both observers fill the **same schema**, so the comparison is structural rather
 than textual. Detection stops being a property of the artifact and becomes a
-property of the *discrepancy* — which is precisely the thing the kit's evasion
+property of the *discrepancy*: which is precisely the thing the kit's evasion
 produces, and cannot suppress without abandoning the evasion.
 
 | | observes | blind to |
@@ -91,7 +91,7 @@ convenient.
 
 ```mermaid
 flowchart TB
-    subgraph host["Your machine — nothing here leaves it"]
+    subgraph host["Your machine: nothing here leaves it"]
         CS["Content script<br/><small>trigger · interlock · UI</small>"]
         SW["Service worker<br/><small>reputation · fusion · sync</small>"]
         OD["Offscreen document<br/><small>Firebase AI Logic</small>"]
@@ -126,7 +126,7 @@ flowchart TB
     style GEM fill:#0e1f2b,stroke:#7dd3fc,color:#fff
 ```
 
-The boundary is the point. The artifact — screenshot, DOM, anything typed —
+The boundary is the point. The artifact: screenshot, DOM, anything typed -
 never crosses it. What crosses is a URL the adversary already published and a
 brand name the page itself asserted.
 
@@ -135,7 +135,7 @@ brand name the page itself asserted.
 A Manifest V3 service worker has no DOM, and Chrome's Prompt API is explicitly
 unavailable in workers. The offscreen document is the only extension context
 that can hold a warm model session. It cannot be focused, which is also why the
-Nano download is triggered from the onboarding page instead — user activation
+Nano download is triggered from the onboarding page instead: user activation
 does not survive being forwarded through `chrome.runtime`.
 
 ### Degradation
@@ -146,7 +146,7 @@ does not survive being forwarded through `chrome.runtime`.
 | No network | local verdict stands; sighting queued; no out-of-band view |
 | Cloud quota exhausted | in-session detection unaffected; divergence test unavailable |
 | Search grounding refused | retries with URL context alone; retrieval status still reported |
-| Any error or timeout | interlock releases — a missed detection, never a blocked page |
+| Any error or timeout | interlock releases: a missed detection, never a blocked page |
 
 ## Runtime path
 
@@ -173,7 +173,7 @@ sequenceDiagram
 
 Interlock engages on the **trigger**, not on the verdict. The loss event in
 credential phishing is submission, not navigation, so the window that matters
-is between the solicitation appearing and the user acting on it — and that
+is between the solicitation appearing and the user acting on it: and that
 window has to be held before anything is scored.
 
 ## Enforcement tiers
@@ -186,14 +186,14 @@ window has to be held before anything is scored.
 | **T3 Block** | denylist hit, or score above threshold | navigation intercepted pre-render |
 
 Fails open by construction. Any error, timeout or absent model releases the
-interlock — the failure mode is a missed detection, never a blocked page.
+interlock: the failure mode is a missed detection, never a blocked page.
 
 ## Adversarial properties
 
 **Monotonic fusion.** Artifact content reaches the model, so the adversary has
-a write primitive into the classifier's input — indirect prompt injection is
+a write primitive into the classifier's input: indirect prompt injection is
 in scope by default. Deterministic signals set a floor and the
-model's output can only raise the score — never lower it. The attempt is itself
+model's output can only raise the score: never lower it. The attempt is itself
 a signal. Asserted against hostile model outputs in
 [`test/fusion.test.mjs`](test/fusion.test.mjs).
 
@@ -255,7 +255,7 @@ Setup and deployment: [SETUP.md](SETUP.md) · [DEPLOY.md](DEPLOY.md) ·
 extension/src/shared/     detection core
             /content/     trigger, interlock, in-page UI
             /background/  reputation, screenshot, fusion, sync
-            /offscreen/   Firebase AI Logic — both observers
+            /offscreen/   Firebase AI Logic: both observers
 functions/                adjudicator and broadcast rules
 fixture/worker/           the cloaking test page
 console/                  threat board and link check
