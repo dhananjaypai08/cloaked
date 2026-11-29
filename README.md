@@ -4,7 +4,9 @@
 
 # Cloaked
 
-**Evasive phishing defence for Chrome. Catches cloaked pages: the ones that show a scanner a harmless page and show you the real attack.**
+**Evasive phishing defence for Chrome.**
+
+Stops cloaking attacks: the phishing pages that show a security scanner a harmless page and show you the real attack, so they never get blocklisted.
 
 [Download the extension](https://github.com/dhananjaypai08/cloaked/releases/latest) · [Live console](https://cloaked-98efd.web.app)
 
