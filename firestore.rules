@@ -18,13 +18,17 @@ service cloud.firestore {
       // content, a screenshot, the query string or the fragment — the query
       // is where a targeted kit puts the victim's address.
       return d.keys().hasOnly([
-        'host', 'path', 'path_hash', 'signals', 'local_score', 'tier',
+        'host', 'path', 'path_hash', 'signals', 'local_score', 'tier', 'reporter',
         'device_view', 'cloud_view', 'cloud_retrieval', 'claimed_entity',
         'official_domains', 'vantage_signals', 'inference_source',
         'pack_version', 'vantage', 'at'
       ])
       && d.host is string && d.host.size() > 3 && d.host.size() < 254
       && d.tier is int && d.tier >= 0 && d.tier <= 3
+      // Bound to the caller. Corroboration counts distinct reporters, so a
+      // client that could pick this value could manufacture agreement on its
+      // own and block any host it liked.
+      && d.reporter == request.auth.uid
       && (!('path' in d) || (d.path is string && d.path.size() < 513 && !d.path.matches('.*[?#].*')))
       && d.signals is list && d.signals.size() <= 40;
     }

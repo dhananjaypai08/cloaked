@@ -113,3 +113,33 @@ test("REGRESSION — the adjudicator must probe the reported path, not the host 
   assert.equal(resolve({ ...sightingShape, path: "https://evil.test/x" }), "/");
   assert.equal(resolve({ ...sightingShape, path: undefined }), "/");
 });
+
+test("REGRESSION — corroboration counts distinct reporters, not distinct reports", () => {
+  // The bug: the count fell back to the Firestore document id when no reporter
+  // field existed — and none did. One person reloading a page three times read
+  // as three independent devices agreeing, which is enough to block a host for
+  // everyone on the shared list.
+  const countDistinct = (docs) => {
+    const reporters = new Set();
+    for (const d of docs) {
+      const who = d.reporter;
+      if (typeof who === "string" && who) reporters.add(who);
+    }
+    return reporters.size;
+  };
+
+  const onePersonThreeReloads = [{ reporter: "uid-a" }, { reporter: "uid-a" }, { reporter: "uid-a" }];
+  assert.equal(countDistinct(onePersonThreeReloads), 1);
+
+  const threePeople = [{ reporter: "uid-a" }, { reporter: "uid-b" }, { reporter: "uid-c" }];
+  assert.equal(countDistinct(threePeople), 3);
+
+  // Reports with no reporter must not be counted at all.
+  assert.equal(countDistinct([{}, {}, {}]), 0);
+
+  // And the rule that consumes it only fires at three.
+  const sighting = { device_view: { solicitation: ["credential"] }, claimed_entity: "", official_domains: [] };
+  const probeResult = { ok: true, status: 200, has_password_field: true, body_length: 9000 };
+  assert.equal(decide({ host: "x.example.com", sighting, probeResult, ageDays: 4000, corroborations: 1 }).broadcast, false);
+  assert.equal(decide({ host: "x.example.com", sighting, probeResult, ageDays: 4000, corroborations: 3 }).class, "community");
+});

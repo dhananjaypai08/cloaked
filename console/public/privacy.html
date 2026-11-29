@@ -59,13 +59,14 @@ the "interlock" level or above:</p>
   <tr><td>Which signals fired, and the score</td><td>To decide whether to warn other people</td></tr>
   <tr><td>The model's structured judgement</td><td>Fixed fields only, such as "asks for a password", never page text</td></tr>
   <tr><td>Country, device class, arrival type</td><td>To show who a campaign targets</td></tr>
+  <tr><td>A randomly generated anonymous identifier</td><td>So that one person reporting the same site three times is not mistaken for three people agreeing. It is created by your browser, is not linked to any account, and contains nothing about you</td></tr>
 </table>
 
 <h3>What is never sent</h3>
 <ul>
   <li>The query string or the fragment. This is where a targeted phishing link carries your email address, and it never leaves your device.</li>
   <li>Your IP address. It is not written to any database.</li>
-  <li>Your name, email address or any account identifier. Sign-in is anonymous.</li>
+  <li>Your name or email address. Sign-in is anonymous: the identifier described above is random, created on your device, and tied to no account.</li>
   <li>Any page content, screenshot or form value.</li>
 </ul>
 

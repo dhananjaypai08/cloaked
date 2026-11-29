@@ -217,7 +217,16 @@ async function reportSighting({ sighting }) {
   if (!s.ready) return { ok: false, error: s.error };
   try {
     if (!s.auth.currentUser) await signInAnonymously(s.auth);
-    await addDoc(collection(s.db, "sightings"), { ...sighting, at: serverTimestamp() });
+    // The anonymous uid is attached so the adjudicator can count DISTINCT
+    // reporters. Without it, three reloads by one person read as three
+    // independent devices agreeing, which is enough to block a host for
+    // everyone. The security rules bind this to the caller, so it cannot be
+    // forged from a client.
+    await addDoc(collection(s.db, "sightings"), {
+      ...sighting,
+      reporter: s.auth.currentUser.uid,
+      at: serverTimestamp(),
+    });
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err?.message || String(err) };

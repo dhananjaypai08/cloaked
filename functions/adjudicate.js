@@ -47,9 +47,17 @@ export const adjudicate = onDocumentCreated(
     const recent = await db.collection("sightings")
       .where("host", "==", host).where("at", ">=", since).limit(50).get()
       .catch(() => null);
-    const corroborations = recent
-      ? new Set(recent.docs.map((d) => d.get("reporter") || d.id)).size
-      : 1;
+    // DISTINCT reporters, not distinct documents. Falling back to the document
+    // id counted one person reloading three times as three devices agreeing.
+    // A sighting with no reporter is not counted at all.
+    const reporters = new Set();
+    if (recent) {
+      for (const doc of recent.docs) {
+        const who = doc.get("reporter");
+        if (typeof who === "string" && who) reporters.add(who);
+      }
+    }
+    const corroborations = reporters.size;
 
     const verdict = decide({ host, sighting, probeResult, ageDays, corroborations });
 
