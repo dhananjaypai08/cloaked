@@ -24,7 +24,13 @@ export const adjudicate = onDocumentCreated(
 
     // The client's own cloud view is recorded, never trusted. Written here, by
     // the server, so it cannot be forged from a device.
-    const probeResult = await probe(`https://${host}${sighting.path || "/"}`);
+    // Fetch the page that was actually reported, not the host root: most
+    // phishing pages are not at "/", and probing the root would adjudicate a
+    // different page entirely.
+    const path = typeof sighting.path === "string" && sighting.path.startsWith("/")
+      ? sighting.path.split(/[?#]/)[0]
+      : "/";
+    const probeResult = await probe(`https://${host}${path}`);
     const ageDays = await domainAgeDays(host);
 
     await db.collection("cloud_views").add({

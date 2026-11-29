@@ -55,7 +55,7 @@ the "interlock" level or above:</p>
 <table class="pol">
   <tr><th>Data</th><th>Why</th></tr>
   <tr><td>The host name, in clear</td><td>It is what other devices must match to protect their users</td></tr>
-  <tr><td>A hash of the path</td><td>To tell pages apart on one host. The query string and fragment are removed before hashing</td></tr>
+  <tr><td>The path of the flagged page</td><td>So the page can be checked independently. Without it only the site's front page could be checked, which is a different page. The query string and fragment are removed first</td></tr>
   <tr><td>Which signals fired, and the score</td><td>To decide whether to warn other people</td></tr>
   <tr><td>The model's structured judgement</td><td>Fixed fields only, such as "asks for a password", never page text</td></tr>
   <tr><td>Country, device class, arrival type</td><td>To show who a campaign targets</td></tr>
@@ -63,7 +63,7 @@ the "interlock" level or above:</p>
 
 <h3>What is never sent</h3>
 <ul>
-  <li>The full URL, the query string or the fragment.</li>
+  <li>The query string or the fragment. This is where a targeted phishing link carries your email address, and it never leaves your device.</li>
   <li>Your IP address. It is not written to any database.</li>
   <li>Your name, email address or any account identifier. Sign-in is anonymous.</li>
   <li>Any page content, screenshot or form value.</li>

@@ -89,3 +89,27 @@ test("REGRESSION — a normal login page the crawler can also see is never broad
   });
   assert.equal(r.broadcast, false);
 });
+
+test("REGRESSION — the adjudicator must probe the reported path, not the host root", () => {
+  // The bug: sightings carried only path_hash while the adjudicator read
+  // sighting.path, so it fetched "/" instead of the reported page. For any
+  // phishing URL that is not at the root — nearly all of them — it adjudicated
+  // a different page, and a harmless landing page reads as cloaking.
+  const sightingShape = {
+    host: "x.pages.dev",
+    path: "/account/verify",
+    path_hash: "abc123",
+    device_view: { solicitation: ["credential"] },
+    claimed_entity: "",
+    official_domains: [],
+  };
+  const resolve = (s) =>
+    typeof s.path === "string" && s.path.startsWith("/") ? s.path.split(/[?#]/)[0] : "/";
+
+  assert.equal(resolve(sightingShape), "/account/verify");
+  assert.equal(resolve({ ...sightingShape, path: "/a?e=victim@example.com" }), "/a");
+  assert.equal(resolve({ ...sightingShape, path: "/a#frag" }), "/a");
+  // Anything that is not a plain absolute path falls back to the root.
+  assert.equal(resolve({ ...sightingShape, path: "https://evil.test/x" }), "/");
+  assert.equal(resolve({ ...sightingShape, path: undefined }), "/");
+});

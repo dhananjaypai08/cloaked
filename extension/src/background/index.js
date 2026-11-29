@@ -316,6 +316,19 @@ async function runSecondVantage({ tabId, url, host, verdict, policy }) {
       await askOffscreen("REPORT_SIGHTING", {
         sighting: {
           host,
+          // The PATH is sent, the query string and fragment are not.
+          //
+          // The adjudicator has to fetch the page it is adjudicating. A hash
+          // cannot be fetched, and probing the host root would adjudicate a
+          // different page — for most phishing URLs, a page that does not
+          // exist or a harmless landing page, which would read as cloaking.
+          //
+          // The trade-off is deliberate and bounded: a sighting is only ever
+          // emitted for a page that already reached interlock, so this is the
+          // path of a suspected credential-harvesting page, not of ordinary
+          // browsing. The query string is where a targeted kit carries the
+          // victim's address, and it never leaves the device.
+          path: safePath(url),
           path_hash: await hashPath(url),
           signals: (verdict.fired || []).map((f) => f.id),
           local_score: verdict.score,
@@ -344,7 +357,17 @@ async function runSecondVantage({ tabId, url, host, verdict, policy }) {
   }
 }
 
-/** SHA-256 of the path only. The query string and fragment are dropped first. */
+/** The pathname alone: no query string, no fragment, length-capped. */
+function safePath(url) {
+  try {
+    const u = new URL(url);
+    return u.pathname.slice(0, 512);
+  } catch {
+    return "/";
+  }
+}
+
+/** SHA-256 of the path, kept for de-duplication across reports. */
 async function hashPath(url) {
   try {
     const u = new URL(url);

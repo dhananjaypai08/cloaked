@@ -13,17 +13,19 @@ service cloud.firestore {
     }
 
     function minimised(d) {
-      // A sighting carries the host in clear, because that is what other
-      // devices must match. It must never carry page content, a screenshot,
-      // the full path or the query string.
+      // A sighting carries the host and the path, because the adjudicator has
+      // to fetch the page it is adjudicating. It must never carry page
+      // content, a screenshot, the query string or the fragment — the query
+      // is where a targeted kit puts the victim's address.
       return d.keys().hasOnly([
-        'host', 'path_hash', 'signals', 'local_score', 'tier',
+        'host', 'path', 'path_hash', 'signals', 'local_score', 'tier',
         'device_view', 'cloud_view', 'cloud_retrieval', 'claimed_entity',
         'official_domains', 'vantage_signals', 'inference_source',
         'pack_version', 'vantage', 'at'
       ])
       && d.host is string && d.host.size() > 3 && d.host.size() < 254
       && d.tier is int && d.tier >= 0 && d.tier <= 3
+      && (!('path' in d) || (d.path is string && d.path.size() < 513 && !d.path.matches('.*[?#].*')))
       && d.signals is list && d.signals.size() <= 40;
     }
 
