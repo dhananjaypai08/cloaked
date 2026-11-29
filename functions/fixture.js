@@ -15,32 +15,9 @@
 import { onRequest } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 
+import { automationReasons } from "./cloak.js";
+
 const DEMO_TOKEN = process.env.FIXTURE_TOKEN || "buildhybridai";
-
-// Patterns a commodity kit would check. Deliberately ordinary.
-const BOT_UA = /(bot|crawler|spider|headless|phantom|puppeteer|playwright|selenium|curl|wget|python|go-http|java|okhttp|scrapy|axios|node-fetch|libwww|lighthouse|preview|fetcher|monitor|uptime|validator|archiver|google|bingbot|yandex|baidu|duckduck|facebookexternalhit|slackbot|twitterbot|discordbot|whatsapp|telegram)/i;
-
-/**
- * Would a commodity cloaking kit treat this request as a scanner?
- * Multi-axis, like the real thing: user agent, fetch metadata, accept header.
- */
-function looksAutomated(req) {
-  const reasons = [];
-  const ua = String(req.get("user-agent") || "");
-  const accept = String(req.get("accept") || "");
-
-  if (!ua) reasons.push("no user-agent");
-  else if (BOT_UA.test(ua)) reasons.push("user-agent matches a known automated client");
-
-  // Real Chrome always sends these on a top-level navigation.
-  if (!req.get("sec-fetch-mode") && !req.get("sec-fetch-dest")) {
-    reasons.push("no Sec-Fetch-* metadata, so not a browser navigation");
-  }
-  if (accept && !accept.includes("text/html") && !accept.includes("*/*")) {
-    reasons.push("Accept header does not ask for HTML");
-  }
-  return reasons;
-}
 
 const SHELL = (title, body, extraHead = "") => `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -145,7 +122,12 @@ export const fixture = onRequest(
     }
 
     const token = String(req.query.demo || "");
-    const automated = looksAutomated(req);
+    const automated = automationReasons({
+      userAgent: req.get("user-agent"),
+      accept: req.get("accept"),
+      secFetchMode: req.get("sec-fetch-mode"),
+      secFetchDest: req.get("sec-fetch-dest"),
+    });
     const served = token !== DEMO_TOKEN ? "gate" : automated.length ? "decoy" : "credential";
 
     // The spike, built in: record exactly what every client sent, so we can see
