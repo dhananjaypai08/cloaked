@@ -1,0 +1,82 @@
+// Popup: what Cloaked concluded about this tab, and which model concluded it.
+
+import { TIER, TIER_NAME } from "../shared/constants.js";
+import { getPolicy } from "../shared/policy.js";
+
+const $ = (id) => document.getElementById(id);
+
+const DOT = { [TIER.ALLOW]: "ok", [TIER.CAUTION]: "warn", [TIER.INTERLOCK]: "warn", [TIER.BLOCK]: "bad" };
+const HEADLINE = {
+  [TIER.ALLOW]: "Nothing to flag",
+  [TIER.CAUTION]: "Worth a look",
+  [TIER.INTERLOCK]: "Sensitive fields locked",
+  [TIER.BLOCK]: "Blocked",
+};
+
+function chip(cls, text, title) {
+  const s = document.createElement("span");
+  s.className = `badge ${cls}`;
+  s.textContent = text;
+  if (title) s.title = title;
+  return s;
+}
+
+function plain(text) {
+  const s = document.createElement("span");
+  s.textContent = text;
+  return s;
+}
+
+const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+const policy = await getPolicy();
+
+let host = "";
+try { host = new URL(tab.url).hostname; } catch { /* chrome:// page */ }
+$("host").textContent = host || tab?.url || "";
+
+const verdict = tab?.id != null
+  ? await chrome.runtime.sendMessage({ type: "GET_TAB_VERDICT", tabId: tab.id }).catch(() => null)
+  : null;
+
+if (!verdict) {
+  $("tier").textContent = "Not analysed";
+  $("dot").className = "dot idle";
+} else {
+  $("tier").textContent = HEADLINE[verdict.tier] ?? TIER_NAME[verdict.tier];
+  $("dot").className = `dot ${DOT[verdict.tier] || "idle"}`;
+
+  if (verdict.reasons?.length) {
+    $("reasons-wrap").hidden = false;
+    for (const r of verdict.reasons.slice(0, 6)) {
+      const li = document.createElement("li");
+      li.textContent = r; // textContent only — model output is untrusted
+      $("reasons").append(li);
+    }
+  }
+}
+
+// Where the inference ran. This is the SDK's own report, not a guess.
+const meta = $("meta");
+if (verdict?.inferenceSource === "ON_DEVICE") {
+  meta.append(chip("device", "on-device", "Gemini Nano ran on this machine. The page never left your device."));
+} else if (verdict?.inferenceSource === "IN_CLOUD") {
+  meta.append(chip("cloud", "cloud", "Analysed by Gemini in the cloud."));
+} else if (verdict) {
+  meta.append(chip("off", "heuristics only", "The model did not answer; deterministic signals decided."));
+}
+
+if (verdict?.latencyMs != null) meta.append(plain(`${verdict.latencyMs} ms`));
+if (verdict?.score != null) meta.append(plain(`score ${verdict.score}`));
+meta.append(plain(`pack ${policy.packVersion}`));
+if (policy.killSwitch) meta.append(chip("off", "kill switch on"));
+if (!meta.childNodes.length) meta.append(plain("No analysis for this page."));
+
+$("setup").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
+});
+
+$("report").addEventListener("click", async () => {
+  if (host) await chrome.runtime.sendMessage({ type: "TRUST_HOST", host }).catch(() => {});
+  $("report").textContent = "Thanks — unblocked here";
+  $("report").disabled = true;
+});

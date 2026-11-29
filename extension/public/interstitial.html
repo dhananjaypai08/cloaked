@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloaked blocked this page</title><link rel="stylesheet" href="pages.css">
+<style>
+  body { display:grid; place-items:center; min-height:100vh; padding:28px 16px }
+  main { width:min(520px,100%); display:grid; gap:16px }
+  .top { display:flex; gap:12px; align-items:flex-start }
+  .top .dot { margin-top:7px }
+  .panel { padding:20px; display:grid; gap:14px }
+  .actions { display:flex; gap:9px; flex-wrap:wrap }
+  .actions .primary { flex:1; min-width:150px }
+  .fine { font-size:12px; color:var(--muted) }
+</style>
+</head>
+<body>
+<main>
+  <div class="card panel">
+    <div class="top">
+      <span class="dot bad"></span>
+      <div>
+        <h1>This page was blocked</h1>
+        <p id="lede">It is on the shared threat list.</p>
+        <div style="margin-top:9px"><span class="host" id="host"></span></div>
+      </div>
+    </div>
+    <ul class="reasons" id="reasons"></ul>
+    <div class="actions">
+      <button class="primary" id="back">Take me back</button>
+      <button class="ghost" id="proceed">Proceed anyway</button>
+    </div>
+    <p class="fine">Proceeding is recorded on this device only, and unblocks this site here.</p>
+  </div>
+</main>
+<script type="module" src="interstitial.js"></script>
+</body>
+</html>

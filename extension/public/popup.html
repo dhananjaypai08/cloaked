@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>Cloaked</title><link rel="stylesheet" href="pages.css">
+<style>
+  body { width:340px; padding:0 }
+  header { padding:14px 16px 12px; border-bottom:1px solid var(--border);
+    display:flex; gap:10px; align-items:center }
+  header .grow { flex:1; min-width:0 }
+  header h1 { font-size:14px }
+  header .sub { font-size:12px; color:var(--muted); overflow:hidden;
+    text-overflow:ellipsis; white-space:nowrap }
+  section { padding:14px 16px; border-bottom:1px solid var(--border) }
+  section:last-of-type { border-bottom:0 }
+  .k { font-size:11px; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--muted); margin-bottom:9px }
+  .meta { display:flex; gap:7px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--muted) }
+  footer { padding:12px 16px; display:flex; gap:8px }
+  footer button { flex:1; font-size:12px; padding:8px 10px }
+  .empty { color:var(--muted); font-size:13px }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot idle" id="dot"></span>
+  <div class="grow"><h1 id="tier">Checking…</h1><div class="sub" id="host"></div></div>
+</header>
+<section id="reasons-wrap" hidden>
+  <div class="k">Why</div>
+  <ul class="reasons" id="reasons"></ul>
+</section>
+<section>
+  <div class="k">Analysis</div>
+  <div class="meta" id="meta"></div>
+</section>
+<footer>
+  <button class="ghost" id="report">Report false positive</button>
+  <button class="ghost" id="setup">Setup</button>
+</footer>
+<script type="module" src="popup.js"></script>
+</body>
+</html>

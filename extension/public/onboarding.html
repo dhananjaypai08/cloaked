@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Set up Cloaked</title><link rel="stylesheet" href="pages.css">
+<style>
+  body { display:grid; place-items:center; min-height:100vh; padding:32px 16px }
+  main { width:min(560px,100%); display:grid; gap:18px }
+  .hero { text-align:center; display:grid; gap:10px; justify-items:center; margin-bottom:6px }
+  .hero img { width:52px; height:52px; border-radius:13px }
+  .hero p { max-width:44ch }
+  .step { padding:18px 20px; display:grid; gap:12px }
+  .step header { display:flex; gap:11px; align-items:center }
+  .step .n { width:22px;height:22px;border-radius:50%;background:var(--surface2);
+    display:grid;place-items:center;font-size:11px;color:var(--muted);flex:none }
+  .step.done .n { background:var(--accent); color:#06240F }
+  .step p { font-size:13px }
+  .row { display:flex; gap:9px; align-items:center; flex-wrap:wrap }
+  .status { font-size:12px; color:var(--muted) }
+  footer { text-align:center; font-size:12px; color:var(--muted) }
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <img src="icons/icon-128.png" alt="">
+    <h1>Cloaked</h1>
+    <p>Phishing pages hide from scanners. They cannot hide from the browser that is
+       about to type the password. Two short steps and this works everywhere.</p>
+  </div>
+
+  <section class="card step" id="step-perm">
+    <header><span class="n">1</span><h2>Let Cloaked see the pages you visit</h2></header>
+    <p>Needed to spot a credential prompt and lock it before you can type. Pages are
+       analysed on your machine; nothing about an ordinary page is sent anywhere.</p>
+    <div class="row">
+      <button class="primary" id="grant">Allow site access</button>
+      <span class="status" id="perm-status">Not granted yet</span>
+    </div>
+  </section>
+
+  <section class="card step" id="step-model">
+    <header><span class="n">2</span><h2>Download the on-device model</h2></header>
+    <p>Gemini Nano runs the page analysis locally, so the page never leaves your
+       device. Around a couple of gigabytes, once. Without it Cloaked falls back to
+       the cloud, which still works but sends a redacted summary off the machine.</p>
+    <div class="bar" id="bar" hidden><i></i></div>
+    <div class="row">
+      <button class="primary" id="download">Download model</button>
+      <span class="status" id="model-status">Checking…</span>
+    </div>
+  </section>
+
+  <section class="card step" id="step-done" hidden>
+    <header><span class="n">3</span><h2>You are protected</h2></header>
+    <p>Cloaked is watching for credential prompts. The toolbar icon shows what it
+       found on the page you are on.</p>
+    <div class="row"><button class="ghost" id="close">Close this tab</button></div>
+  </section>
+
+  <footer>Everything here is local. Telemetry is off unless you turn it on.</footer>
+</main>
+<script type="module" src="onboarding.js"></script>
+</body>
+</html>

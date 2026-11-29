@@ -1,0 +1,31 @@
+// The T3 interstitial. Reached by a declarativeNetRequest redirect, so the
+// blocked page never loaded at all.
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const blockedUrl = params.get("u") || "";
+const reasons = (params.get("r") || "").split("|").filter(Boolean);
+
+let host = "";
+try { host = new URL(blockedUrl).hostname; } catch { host = blockedUrl; }
+$("host").textContent = host;
+
+if (reasons.length) {
+  $("lede").textContent = "Cloaked stopped it before it loaded. Here is what it matched:";
+  for (const r of reasons.slice(0, 5)) {
+    const li = document.createElement("li");
+    li.textContent = r;
+    $("reasons").append(li);
+  }
+}
+
+$("back").addEventListener("click", () => {
+  if (history.length > 1) history.back();
+  else chrome.tabs.getCurrent().then((t) => t && chrome.tabs.remove(t.id));
+});
+
+$("proceed").addEventListener("click", async () => {
+  if (!host) return;
+  await chrome.runtime.sendMessage({ type: "TRUST_HOST", host }).catch(() => {});
+  if (blockedUrl) location.replace(blockedUrl);
+});
