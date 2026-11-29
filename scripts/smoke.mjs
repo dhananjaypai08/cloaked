@@ -7,6 +7,8 @@
 //
 // Usage: node scripts/smoke.mjs [--project cloaked-98efd] [--token buildhybridai]
 
+import https from "node:https";
+
 const args = process.argv.slice(2);
 const arg = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
@@ -35,21 +37,35 @@ const BROWSER_HEADERS = {
 const results = [];
 const check = (name, ok, detail = "") => {
   results.push({ name, ok, detail });
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `\n      ${detail}` : ""}`);
+  // Detail only on failure — printing it on a pass made passes read as failures.
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${!ok && detail ? `\n      ${detail}` : ""}`);
 };
 
-async function get(url, headers) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const res = await fetch(url, { headers, signal: controller.signal, redirect: "follow" });
-    const body = await res.text();
-    return { ok: true, status: res.status, body, type: res.headers.get("content-type") };
-  } catch (err) {
-    return { ok: false, error: err?.name === "AbortError" ? "timeout" : String(err?.message || err) };
-  } finally {
-    clearTimeout(timer);
-  }
+// Deliberately NOT fetch().
+//
+// Sec-Fetch-* are forbidden header names in the Fetch spec, so fetch() silently
+// overrides them — it sent Sec-Fetch-Mode: cors however the request was built.
+// That made it impossible to simulate a browser navigation, and the first
+// version of this test reported the fixture as broken when the fixture was
+// correct. node:https sends exactly the headers it is given.
+async function get(url, headers = {}) {
+  return new Promise((resolve) => {
+    const req = https.request(url, { headers, timeout: 15000 }, (res) => {
+      // Follow one redirect, which is all Hosting or a Worker should need.
+      if ([301, 302, 307, 308].includes(res.statusCode) && res.headers.location) {
+        res.resume();
+        resolve(get(new URL(res.headers.location, url).toString(), headers));
+        return;
+      }
+      let body = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => { body += c; });
+      res.on("end", () => resolve({ ok: true, status: res.statusCode, body, type: res.headers["content-type"] }));
+    });
+    req.on("timeout", () => { req.destroy(); resolve({ ok: false, error: "timeout" }); });
+    req.on("error", (err) => resolve({ ok: false, error: String(err?.message || err) }));
+    req.end();
+  });
 }
 
 const hasPasswordField = (html) => /<input[^>]+type\s*=\s*["']?password/i.test(html);
