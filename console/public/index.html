@@ -22,9 +22,10 @@
 
 <main>
 <section class="hero wrap" id="top">
-  <h1>Phishing pages hide from scanners.<br><em>They can't hide from the browser that's about to type the password.</em></h1>
-  <p class="lede">Cloaked judges the page on your device the moment it asks for
-     credentials, then asks the cloud what a scanner is served at the same URL.</p>
+  <h1>Blocklists need a scanner to see what you see.<br><em>Evasive kits make sure it never does.</em></h1>
+  <p class="lede">Cloaked observes from the session being harvested — on-device,
+     at the moment credentials are solicited — and compares that against what the
+     same URL serves an automated client. The divergence is the detection.</p>
   <div class="cta">
     <a class="btn primary" href="https://github.com/dhananjaypai08/cloaked#run-it">Install</a>
     <a class="btn ghost" href="https://github.com/dhananjaypai08/cloaked">Source</a>
@@ -50,34 +51,35 @@
     <circle cx="66" cy="126" r="5" fill="#4ade80"/>
     <text x="82" y="130" class="t lbl acc">ON DEVICE</text>
     <text x="60" y="154" class="t h">Gemini Nano</text>
-    <text x="60" y="174" class="t s">sees what you are shown</text>
+    <text x="60" y="174" class="t s">the artifact as rendered</text>
 
     <rect x="460" y="100" width="260" height="92" rx="12" fill="#0d1a22" stroke="#2b5a72"/>
     <circle cx="486" cy="126" r="5" fill="#7dd3fc"/>
     <text x="502" y="130" class="t lbl inf">IN CLOUD</text>
     <text x="480" y="154" class="t h">Gemini + URL context</text>
-    <text x="480" y="174" class="t s">sees what a scanner is shown</text>
+    <text x="480" y="174" class="t s">what automation receives</text>
 
     <rect x="78" y="206" width="184" height="34" rx="8" fill="#132218" stroke="#2f6a45"/>
-    <text x="170" y="228" class="t mid acc">password form</text>
+    <text x="170" y="228" class="t mid acc">credential harvester</text>
 
     <rect x="498" y="206" width="184" height="34" rx="8" fill="#1b2330" stroke="#37485e"/>
-    <text x="590" y="228" class="t mid dim">harmless decoy</text>
+    <text x="590" y="228" class="t mid dim">benign artifact</text>
 
     <path d="M170 192 L170 206" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
     <path d="M590 192 L590 206" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
 
     <path d="M262 223 L498 223" stroke="#f87171" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>
     <rect x="320" y="258" width="120" height="28" rx="14" fill="#2b1b1b" stroke="#a04040"/>
-    <text x="380" y="277" class="t mid dgr">they disagree</text>
+    <text x="380" y="277" class="t mid dgr">divergence</text>
     <path d="M380 223 L380 258" stroke="#f87171" stroke-width="1.5" fill="none"/>
   </svg>
 
-  <p class="caption">That disagreement is the detection. Neither half finds it alone.</p>
+  <p class="caption">Both observers fill the same schema, so the comparison is
+     structural rather than textual. Neither vantage detects evasion alone.</p>
 </section>
 
 <section class="wrap" id="board">
-  <div class="rowhead"><h2>Threat board</h2><span class="pill" id="board-state">connecting…</span></div>
+  <div class="rowhead"><h2>Confirmed hosts</h2><span class="pill" id="board-state">connecting…</span></div>
   <div class="stats" id="stats"></div>
   <div class="card tablewrap">
     <table id="threats">
@@ -85,14 +87,14 @@
       <tbody id="threat-rows"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
     </table>
   </div>
-  <p class="caption">Written by the adjudicator, never by a device. A report from
-     a browser only triggers a server-side check.</p>
+  <p class="caption">Written by the adjudicator, never by a client. A sighting
+     triggers independent server-side verification; it is never itself a verdict.</p>
 </section>
 
 <section class="wrap" id="check">
   <h2>Check a link</h2>
-  <p class="caption" style="margin-bottom:16px">Shows the cloud half only — what an
-     automated client is served. The device half needs the extension.</p>
+  <p class="caption" style="margin-bottom:16px">Out-of-band retrieval only — what
+     the URL serves an automated client. The in-session half requires the extension.</p>
   <form class="card checkbox" id="check-form">
     <input type="url" id="check-url" placeholder="https://example.com/sign-in" required>
     <button class="btn primary" type="submit" id="check-btn">Check</button>

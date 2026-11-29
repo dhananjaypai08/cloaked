@@ -4,24 +4,33 @@
 
 # Cloaked
 
-**Phishing pages hide from scanners. They can't hide from the browser that's about to type the password.**
+**Evasive phishing defence that observes from the one vantage the kit cannot deceive — the session it is trying to harvest.**
+
+<sub>On-device Gemini Nano · cloud Gemini with URL context · Firebase AI Logic</sub>
 
 </div>
 
 ---
 
-## The problem in one picture
+## The dependency nobody states
 
-A phishing kit decides what to serve based on who is asking. A scanner gets a
-decoy, so the page never gets blocklisted. You get the real thing.
+Every URL blocklist rests on an unstated assumption: that a scanner can
+reproduce the artifact the victim receives. Reputation systems, crawler fleets,
+sandbox detonation and feed aggregation all inherit it.
+
+Evasive delivery severs it. The kit decides what to return per request — ASN
+and geo filtering, user-agent and automation fingerprinting, referrer and
+single-use token gating, a traffic distribution system in front of the lure, a
+challenge interstitial that automation cannot clear. The scanner is served a
+benign artifact and reports nothing. The target is served the harvester.
 
 ```mermaid
 flowchart LR
-    S["🤖 Scanner"] -->|"GET /signin"| K["Phishing server"]
-    V["👤 You"] -->|"GET /signin"| K
-    K -->|"decoy"| S
-    K -->|"credential form"| V
-    S -.->|"nothing to report"| B["Blocklist<br/>(stays empty)"]
+    S["Scanner<br/><small>crawler ASN · headless UA</small>"] -->|"GET /signin"| K["Kit<br/><small>per-request decision</small>"]
+    V["Target<br/><small>residential IP · real browser · valid token</small>"] -->|"GET /signin"| K
+    K -->|"benign artifact"| S
+    K -->|"credential harvester"| V
+    S -.->|"no detection"| B["Blocklist<br/><small>never populated</small>"]
 
     style K fill:#2b1b1b,stroke:#f87171,color:#fff
     style B fill:#1b2330,stroke:#8b9aaf,color:#8b9aaf,stroke-dasharray: 4 4
@@ -29,20 +38,27 @@ flowchart LR
     style S fill:#1b2330,stroke:#8b9aaf,color:#fff
 ```
 
-Microsoft counted **over 100 million** CAPTCHA-gated phishing attacks between
-July 2025 and June 2026. Gating is exactly this pattern.
+This is not a niche technique. Microsoft recorded over 100 million
+CAPTCHA-gated phishing attacks between July 2025 and June 2026 — a single
+gating pattern, and one that defeats fetch-and-classify by construction.
 
-## The idea
+The consequence is structural rather than incremental: when the artifact is
+withheld from every automated vantage, **the compromised session is the only
+observation point with guaranteed fidelity.** Whatever else the kit lies to, it
+cannot lie to the browser it is trying to harvest.
 
-Ask the page twice, from two different places, and compare.
+## Relocating the detection surface
+
+Cloaked instruments that vantage, and then adds a second one deliberately
+chosen to be the vantage the kit is evading.
 
 ```mermaid
 flowchart TB
-    U["Same URL"] --> N["Gemini Nano<br/>on your device"]
-    U --> C["Gemini<br/>in the cloud"]
-    N -->|"sees: password form"| X{"Compare"}
-    C -->|"sees: decoy"| X
-    X -->|"they disagree"| R["⚠ Cloaking"]
+    U["Same URL"] --> N["Gemini Nano<br/>in the victim session"]
+    U --> C["Gemini + URL context<br/>from outside"]
+    N -->|"credential solicitation"| X{"Field-by-field<br/>comparison"}
+    C -->|"no solicitation"| X
+    X -->|"divergence"| R["Evasion confirmed"]
 
     style N fill:#132218,stroke:#4ade80,color:#fff
     style C fill:#0e1f2b,stroke:#7dd3fc,color:#fff
@@ -50,17 +66,25 @@ flowchart TB
     style X fill:#1b2330,stroke:#8b9aaf,color:#fff
 ```
 
-Neither half can detect cloaking alone.
+Both observers fill the **same schema**, so the comparison is structural rather
+than textual. Detection stops being a property of the artifact and becomes a
+property of the *discrepancy* — which is precisely the thing the kit's evasion
+produces, and cannot suppress without abandoning the evasion.
 
-| | sees | can't see |
+| | observes | blind to |
 |---|---|---|
-| **On-device** (Gemini Nano) | the page as rendered for you | what anyone else is served |
-| **Cloud** (Gemini + URL context) | what an automated client is served | your rendered page |
+| **In-session** (Gemini Nano, on-device) | the artifact as rendered for this target | what other vantages receive |
+| **Out-of-band** (Gemini, URL context) | what an automated client receives | the rendered victim artifact |
 
-On-device isn't only for speed. Judging a page means looking at a screenshot of
-whatever you happen to be on — that must not leave your machine.
+Running in-session inference on-device is not a latency optimisation. Judging
+the artifact means capturing whatever the user is looking at; that capture must
+not leave the host. On-device is what makes the vantage usable at all.
 
-## What happens when you hit a phishing page
+A second test runs alongside, independent of evasion: if the artifact asserts a
+brand identity, does the serving host belong to that brand? That catches
+harvesters that never cloak.
+
+## Runtime path
 
 ```mermaid
 sequenceDiagram
@@ -83,30 +107,35 @@ sequenceDiagram
     A-->>P: host added to the shared list
 ```
 
-The fields lock on the **trigger**, not on the verdict. In phishing the loss
-event is submission, not page load.
+Interlock engages on the **trigger**, not on the verdict. The loss event in
+credential phishing is submission, not navigation, so the window that matters
+is between the solicitation appearing and the user acting on it — and that
+window has to be held before anything is scored.
 
-## Four tiers
+## Enforcement tiers
 
 | Tier | When | What you see |
 |---|---|---|
-| **Allow** | trusted host, or nothing sensitive asked | nothing |
-| **Caution** | weak signals | a banner |
-| **Interlock** | strong evidence, uncorroborated | fields stay locked, with reasons |
-| **Block** | on the shared list, or score over threshold | stopped before the page loads |
+| **T0 Allow** | allowlisted host, or no sensitive solicitation | nothing |
+| **T1 Caution** | weak signals only | inline banner, dismissible |
+| **T2 Interlock** | strong local evidence, uncorroborated | solicitation fields held, reasons enumerated |
+| **T3 Block** | denylist hit, or score above threshold | navigation intercepted pre-render |
 
-It fails open. Any error, timeout or missing model releases the fields.
+Fails open by construction. Any error, timeout or absent model releases the
+interlock — the failure mode is a missed detection, never a blocked page.
 
-## Two things that make it safe to ship
+## Adversarial properties
 
-**The model can't argue its way to "benign".** Page content reaches the model,
-so the page can write *to* the model. Deterministic signals set a floor and the
+**Monotonic fusion.** Artifact content reaches the model, so the adversary has
+a write primitive into the classifier's input — indirect prompt injection is
+in scope by default. Deterministic signals set a floor and the
 model's output can only raise the score — never lower it. The attempt is itself
 a signal. Asserted against hostile model outputs in
 [`test/fusion.test.mjs`](test/fusion.test.mjs).
 
-**A device can't put a site on the shared list.** A sighting only *triggers*
-adjudication. The adjudicator runs where no client can reach it, does its own
+**No client-supplied claim reaches another device's enforcement path.** A
+shared blocklist is itself a denial-of-service surface; a sighting only
+*triggers* adjudication. The adjudicator runs where no client can reach it, does its own
 fetch and its own RDAP lookup, and ignores what the reporting device claimed.
 
 | Attack | What stops it |
@@ -117,13 +146,15 @@ fetch and its own RDAP lookup, and ignores what the reporting device claimed.
 | Prompt injection | monotonic fusion, schema-constrained output |
 | SSRF via adjudicator | private hosts refused before *and after* every redirect |
 
-## Where the AI runs
+## Inference placement
 
-| Step | Where | Mode |
-|---|---|---|
-| Page perception | on-device | `PREFER_ON_DEVICE` |
-| Crawler view | cloud, URL context + Search | `ONLY_IN_CLOUD` |
-| Brand's real domains | cloud, Search grounded | `ONLY_IN_CLOUD` |
+Placement follows data sensitivity, not convenience.
+
+| Step | Executes | Mode | Why there |
+|---|---|---|---|
+| Artifact perception | on-device | `PREFER_ON_DEVICE` | the capture must not leave the host |
+| Out-of-band retrieval | cloud | `ONLY_IN_CLOUD` | needs a vantage that is not the victim's |
+| Brand domain resolution | cloud, Search grounded | `ONLY_IN_CLOUD` | model memory of domains goes stale and mis-blocks |
 
 All through Firebase AI Logic, in
 [`extension/src/offscreen/index.js`](extension/src/offscreen/index.js). The
