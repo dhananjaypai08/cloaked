@@ -1,121 +1,136 @@
+<div align="center">
+
+<img src="extension/public/icons/icon-128.png" width="64" alt="">
+
 # Cloaked
 
-**On-device Gemini Nano sees what a phishing page shows the victim. Cloud Gemini
-sees what it shows the scanner. The difference is the detection.**
+**Phishing pages hide from scanners. They can't hide from the browser that's about to type the password.**
 
-Built for [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/)
-with Firebase AI Logic hybrid inference. Platform: **Web (Chrome)**.
+</div>
 
 ---
 
-## The problem
+## The problem in one picture
 
-Phishing blocklists depend on a crawler being able to reproduce the page.
-Cloaking breaks that dependency: the server shows a decoy to anything that looks
-like a scanner, and the real credential form only to a plausible victim. IP
-filtering, user-agent checks, single-use tokens, CAPTCHA gates and HTML
-attachments all do this.
+A phishing kit decides what to serve based on who is asking. A scanner gets a
+decoy, so the page never gets blocklisted. You get the real thing.
 
-Microsoft counted more than 100 million CAPTCHA-gated phishing attacks between
-July 2025 and June 2026. Gating is precisely the pattern that hides a credential
-page from a scanner.
+```mermaid
+flowchart LR
+    S["🤖 Scanner"] -->|"GET /signin"| K["Phishing server"]
+    V["👤 You"] -->|"GET /signin"| K
+    K -->|"decoy"| S
+    K -->|"credential form"| V
+    S -.->|"nothing to report"| B["Blocklist<br/>(stays empty)"]
 
-When the page hides from every crawler, the victim's own browser is the only
-honest observation point left.
+    style K fill:#2b1b1b,stroke:#f87171,color:#fff
+    style B fill:#1b2330,stroke:#8b9aaf,color:#8b9aaf,stroke-dasharray: 4 4
+    style V fill:#132218,stroke:#4ade80,color:#fff
+    style S fill:#1b2330,stroke:#8b9aaf,color:#fff
+```
 
-## What Cloaked does
+Microsoft counted **over 100 million** CAPTCHA-gated phishing attacks between
+July 2025 and June 2026. Gating is exactly this pattern.
 
-A Chrome extension that treats the browser as that observation point.
+## The idea
 
-1. **Trigger.** A content script watches every page for a sensitive solicitation
-   — password, one-time code, seed phrase, card number, identity document, or a
-   paste-and-run command lure.
-2. **Interlock.** The moment one appears on a host that is not trusted, the
-   sensitive fields lock. This happens on the deterministic trigger, before any
-   scoring. In phishing the loss event is submission, not page load.
-3. **Perceive.** Gemini Nano classifies the solicitation and the deception cues
-   from a screenshot and a DOM digest — **on the device**, so the page never
-   leaves the machine.
-4. **Fuse.** Deterministic signals set a floor; the model's output can only
-   raise the score. Every verdict lists the signals that fired, verbatim.
-5. **Second vantage.** Cloud Gemini fetches the same URL with the URL context
-   tool and fills the *same schema* from the outside. A page that solicits
-   credentials for you and serves a decoy to the crawler is cloaking.
+Ask the page twice, from two different places, and compare.
 
-## Why hybrid inference is the architecture, not a feature
+```mermaid
+flowchart TB
+    U["Same URL"] --> N["Gemini Nano<br/>on your device"]
+    U --> C["Gemini<br/>in the cloud"]
+    N -->|"sees: password form"| X{"Compare"}
+    C -->|"sees: decoy"| X
+    X -->|"they disagree"| R["⚠ Cloaking"]
 
-Most hybrid apps use the cloud as a fallback for the same job. Here the two
-sides are **different observers of the same URL**, and the gap between them is
-the signal. Neither half detects cloaking alone:
+    style N fill:#132218,stroke:#4ade80,color:#fff
+    style C fill:#0e1f2b,stroke:#7dd3fc,color:#fff
+    style R fill:#2b1b1b,stroke:#f87171,color:#fff
+    style X fill:#1b2330,stroke:#8b9aaf,color:#fff
+```
 
-| | sees | cannot see |
+Neither half can detect cloaking alone.
+
+| | sees | can't see |
 |---|---|---|
-| Gemini Nano, on-device | the page as rendered for this victim | what anyone else is served |
-| Cloud Gemini + URL context | what an automated client is served | the victim's rendered page |
+| **On-device** (Gemini Nano) | the page as rendered for you | what anyone else is served |
+| **Cloud** (Gemini + URL context) | what an automated client is served | your rendered page |
 
-On-device also carries the privacy requirement. Judging a page means looking at
-a screenshot of whatever the user is on, which must not leave the machine.
+On-device isn't only for speed. Judging a page means looking at a screenshot of
+whatever you happen to be on — that must not leave your machine.
 
-## Where Firebase AI Logic is called
+## What happens when you hit a phishing page
 
-| What | File | Mode |
+```mermaid
+sequenceDiagram
+    participant P as Page
+    participant C as Content script
+    participant N as Gemini Nano
+    participant G as Cloud Gemini
+    participant A as Adjudicator
+
+    P->>C: password field appears
+    C->>C: 🔒 fields lock (before any scoring)
+    C->>N: screenshot + DOM digest
+    N-->>C: {solicitation, pretext, deception cues}
+    C->>C: fuse with deterministic signals → tier
+    Note over C: you see the verdict and why
+    C->>G: same URL, from outside
+    G-->>C: what a scanner is served
+    C->>A: minimised sighting
+    A->>A: own fetch + RDAP, then decide
+    A-->>P: host added to the shared list
+```
+
+The fields lock on the **trigger**, not on the verdict. In phishing the loss
+event is submission, not page load.
+
+## Four tiers
+
+| Tier | When | What you see |
 |---|---|---|
-| On-device perception | [`extension/src/offscreen/index.js`](extension/src/offscreen/index.js) | `PREFER_ON_DEVICE` |
-| Shared schema for both observers | [`extension/src/shared/schema.js`](extension/src/shared/schema.js) | — |
+| **Allow** | trusted host, or nothing sensitive asked | nothing |
+| **Caution** | weak signals | a banner |
+| **Interlock** | strong evidence, uncorroborated | fields stay locked, with reasons |
+| **Block** | on the shared list, or score over threshold | stopped before the page loads |
 
-The engine runs in an offscreen document: a Manifest V3 service worker has no
-DOM, and Chrome's Prompt API is explicitly unavailable in workers.
+It fails open. Any error, timeout or missing model releases the fields.
 
-Other Firebase products: **App Check** (required by AI Logic), **Firestore**,
-**Remote Config**, **Authentication**.
+## Two things that make it safe to ship
 
-## Security properties
+**The model can't argue its way to "benign".** Page content reaches the model,
+so the page can write *to* the model. Deterministic signals set a floor and the
+model's output can only raise the score — never lower it. The attempt is itself
+a signal. Asserted against hostile model outputs in
+[`test/fusion.test.mjs`](test/fusion.test.mjs).
 
-- **Fusion is monotonic for the model.** Page content reaches the model, so the
-  page may contain text aimed at it. Deterministic signals set a floor and the
-  model can only add. A page cannot talk its way to a benign verdict through
-  injected text, and the attempt itself raises a signal. Asserted in
-  [`test/fusion.test.mjs`](test/fusion.test.mjs) against hostile model outputs.
-- **Schema-constrained output.** The model has no free-form channel to comply
-  with injected instructions through.
-- **Model output is rendered with `textContent` only.**
-- **Private hosts are never scored, reported or broadcast.** An intranet portal
-  or a router admin page is a non-allowlisted host with a password field; without
-  that gate it would end up on a public threat list.
-- **It fails open.** Any error, timeout or missing model releases the fields. No
-  path leaves a page blocked because something broke.
-
-## Trust and abuse resistance
-
-A shared blocklist is itself an attack surface: whoever can write to it can deny
-service to a legitimate site. The rule is that **no client-supplied claim reaches
-another device's enforcement path without server-side corroboration.**
+**A device can't put a site on the shared list.** A sighting only *triggers*
+adjudication. The adjudicator runs where no client can reach it, does its own
+fetch and its own RDAP lookup, and ignores what the reporting device claimed.
 
 | Attack | What stops it |
 |---|---|
-| Forged sighting | A sighting only *triggers* adjudication. Clients cannot write to `threats`. |
-| Forged cloud verdict | The adjudicator does its own fetch and RDAP lookup. The client's cloud view is recorded, never trusted. |
-| Flagging a legitimate site | Allowlist veto, shared-platform exclusion, domain-age guard, interlock ceiling for uncorroborated cloaking, short TTL. |
-| Prompt injection from the page | Monotonic fusion, schema-constrained output, injection flag as its own signal. |
-| SSRF through the adjudicator | Private hosts refused before *and after* every redirect — the cloud metadata endpoint is one hop away. |
+| Forged sighting | sightings only trigger; clients can't write to `threats` |
+| Forged cloud verdict | adjudicator gathers its own evidence |
+| Flagging a real site | allowlist veto, platform exclusion, domain-age guard, short TTL |
+| Prompt injection | monotonic fusion, schema-constrained output |
+| SSRF via adjudicator | private hosts refused before *and after* every redirect |
 
-## Running without a billing account
+## Where the AI runs
 
-The hackathon does not require a paid plan — its rules say "All required
-tools, including Firebase AI Logic and Gemini Nano 4, can be used at no cost
-through the free tier" and "no purchase is required". Cloud Functions are not
-among the Firebase products it names, and they require Firebase's paid plan. Everything that makes this
-project what it is does not: on-device inference, the cloud observer through
-AI Logic, Firestore, Auth, Remote Config, App Check, Hosting and the threat
-pack all run on the free tier.
+| Step | Where | Mode |
+|---|---|---|
+| Page perception | on-device | `PREFER_ON_DEVICE` |
+| Crawler view | cloud, URL context + Search | `ONLY_IN_CLOUD` |
+| Brand's real domains | cloud, Search grounded | `ONLY_IN_CLOUD` |
 
-So the two server-side pieces have a second home. The adjudicator runs as a
-scheduled GitHub Actions job, and the demo fixture as a Cloudflare Worker.
-The trust model is unchanged — the adjudicator still runs where no client can
-reach it, still holds a credential that bypasses the security rules, and still
-gathers its own evidence instead of believing what a device reported. It polls
-rather than being triggered, so entries appear within minutes instead of
-seconds. See [DEPLOY.md](DEPLOY.md).
+All through Firebase AI Logic, in
+[`extension/src/offscreen/index.js`](extension/src/offscreen/index.js). The
+engine lives in an offscreen document because a Manifest V3 service worker has
+no DOM and Chrome's Prompt API is unavailable in workers.
+
+Also used: **App Check**, **Firestore**, **Remote Config**, **Authentication**.
 
 ## Run it
 
@@ -123,52 +138,41 @@ seconds. See [DEPLOY.md](DEPLOY.md).
 npm install && npm run build
 ```
 
-Load `dist/` at `chrome://extensions` with Developer mode on. Onboarding opens
-automatically.
+Load `dist/` at `chrome://extensions` with Developer mode on.
 
 ```bash
 npm test
 ```
 
-The detectors also run against real page shapes in a real browser, because
-the trigger depends on `getBoundingClientRect` and `getComputedStyle` and a
-DOM shim returns zeros for both — every field would read as hidden and every
-test would pass for the wrong reason:
+62 unit tests. The detectors also run against real page shapes in a real
+browser, because the trigger depends on layout and a DOM shim returns zeros:
 
 ```bash
 npm run test:dom
 ```
 
-Prerequisites, including the Gemini Nano download and Firebase setup, are in
-[SETUP.md](SETUP.md). Deployment is in [DEPLOY.md](DEPLOY.md). The design and
-its trade-offs are in [PLAN.md](PLAN.md).
-
-The Firebase config is injected at build time from `.env.local`, so it is not in
-this repository — see `firebase-config.example.json`.
+Setup and deployment: [SETUP.md](SETUP.md) · [DEPLOY.md](DEPLOY.md) ·
+[TESTING.md](TESTING.md). Design and trade-offs: [PLAN.md](PLAN.md).
 
 ## Layout
 
 ```
-extension/src/shared/    detection core, shared by every context
-            /content/    trigger, interlock, in-page UI
-            /background/ reputation, screenshot, fusion, sync
-            /offscreen/  Firebase AI Logic — both observers live here
-functions/               adjudicator, broadcast rules, demo fixture
-console/                 hosted threat board and link pre-check
-test/                    53 unit tests, no deploy needed
-test/dom/                14 page fixtures, run in a browser
+extension/src/shared/     detection core
+            /content/     trigger, interlock, in-page UI
+            /background/  reputation, screenshot, fusion, sync
+            /offscreen/   Firebase AI Logic — both observers
+functions/                adjudicator and broadcast rules
+fixture/worker/           the cloaking test page
+console/                  threat board and link check
 ```
 
 ## Status
 
-Built during the #BuildHybridAI submission period (Nov 2026).
+Working: interlock, on-device perception, the vantage differential,
+server-side adjudication, threat sync, navigation blocking, console, fixture.
 
-Working: the interlock, on-device perception, the vantage differential,
-server-side adjudication, threat sync, navigation blocking, the console.
-
-Deferred, and named as such rather than implied: kit fingerprinting, a labelled
-corpus and tuned thresholds, multi-region crawler vantages, and Chrome Web Store
-review. See PLAN.md.
+Deferred: kit fingerprinting, a labelled corpus with tuned thresholds,
+multi-region crawler vantages, HTML-attachment analysis, Web Store review.
 
 ## Licence
 

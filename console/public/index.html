@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cloaked — evasive phishing defence</title>
-<meta name="description" content="On-device Gemini Nano sees what a phishing page shows the victim. Cloud Gemini sees what it shows the scanner. The difference is the detection.">
+<title>Cloaked</title>
+<meta name="description" content="Phishing pages hide from scanners. They can't hide from the browser that's about to type the password.">
 <link rel="icon" href="icons/icon-128.png">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -12,85 +12,87 @@
   <div class="wrap navrow">
     <a class="brand" href="#top"><img src="icons/icon-128.png" alt=""><b>Cloaked</b></a>
     <nav>
-      <a href="#how">How it works</a>
-      <a href="#board">Threat board</a>
+      <a href="#how">How</a>
+      <a href="#board">Threats</a>
       <a href="#check">Check a link</a>
-      <a href="#privacy">Privacy</a>
+      <a href="/privacy.html">Privacy</a>
     </nav>
   </div>
 </header>
 
 <main>
 <section class="hero wrap" id="top">
-  <p class="eyebrow">Built for #BuildHybridAI with Firebase AI Logic</p>
-  <h1>Phishing pages hide from scanners.<br>They cannot hide from the browser that is about to type the password.</h1>
-  <p class="lede">Cloaked judges the page you are actually looking at, on your own
-    device, the moment it asks for credentials — then asks the cloud what a
-    scanner is served at the same URL. The gap between those two views is the
-    detection.</p>
+  <h1>Phishing pages hide from scanners.<br><em>They can't hide from the browser that's about to type the password.</em></h1>
+  <p class="lede">Cloaked judges the page on your device the moment it asks for
+     credentials, then asks the cloud what a scanner is served at the same URL.</p>
   <div class="cta">
-    <a class="btn primary" href="https://github.com/dhananjaypai08/cloaked#run-it">Install the extension</a>
-    <a class="btn ghost" href="https://github.com/dhananjaypai08/cloaked">Source on GitHub</a>
+    <a class="btn primary" href="https://github.com/dhananjaypai08/cloaked#run-it">Install</a>
+    <a class="btn ghost" href="https://github.com/dhananjaypai08/cloaked">Source</a>
   </div>
 </section>
 
 <section class="wrap" id="how">
-  <h2>Two observers, one URL</h2>
-  <p class="sub">Most hybrid apps use the cloud as a fallback for the same job.
-     Here the two sides are different observers, and neither half detects
-     cloaking alone.</p>
-  <div class="grid2">
-    <article class="card obs device">
-      <div class="badge device">on-device · Gemini Nano</div>
-      <h3>What the victim is shown</h3>
-      <p>A screenshot and a DOM digest are classified locally. The page never
-         leaves the machine — which matters, because judging a page means
-         looking at whatever the user happens to be on.</p>
-      <ul class="ticks">
-        <li>Sees the page as rendered for this visitor</li>
-        <li>Cannot see what anyone else is served</li>
-      </ul>
-    </article>
-    <article class="card obs cloud">
-      <div class="badge cloud">cloud · Gemini + URL context</div>
-      <h3>What a scanner is shown</h3>
-      <p>The same URL, fetched from outside, filling the same schema. Paired
-         with Search grounding so it is a live fetch rather than an index
-         cache.</p>
-      <ul class="ticks">
-        <li>Sees what an automated client is served</li>
-        <li>Cannot see the victim's rendered page</li>
-      </ul>
-    </article>
-  </div>
-  <div class="callout">
-    <b>The signal.</b> Your browser is asked for a password; a crawler at the
-    same address is served a decoy. That difference is the thing a blocklist
-    structurally cannot observe.
-  </div>
+  <svg class="fig" viewBox="0 0 760 290" role="img" aria-labelledby="figtitle">
+    <title id="figtitle">The same URL served two different pages: a credential form to the browser, a decoy to the scanner</title>
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+        <path d="M0 0 L10 5 L0 10 z" fill="#4a5a70"/>
+      </marker>
+    </defs>
+
+    <rect x="300" y="18" width="160" height="38" rx="9" fill="#1b2330" stroke="#37485e"/>
+    <text x="380" y="42" class="t mid">one URL</text>
+
+    <path d="M330 56 L190 96" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
+    <path d="M430 56 L570 96" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
+
+    <rect x="40" y="100" width="260" height="92" rx="12" fill="#101a14" stroke="#2f6a45"/>
+    <circle cx="66" cy="126" r="5" fill="#4ade80"/>
+    <text x="82" y="130" class="t lbl acc">ON DEVICE</text>
+    <text x="60" y="154" class="t h">Gemini Nano</text>
+    <text x="60" y="174" class="t s">sees what you are shown</text>
+
+    <rect x="460" y="100" width="260" height="92" rx="12" fill="#0d1a22" stroke="#2b5a72"/>
+    <circle cx="486" cy="126" r="5" fill="#7dd3fc"/>
+    <text x="502" y="130" class="t lbl inf">IN CLOUD</text>
+    <text x="480" y="154" class="t h">Gemini + URL context</text>
+    <text x="480" y="174" class="t s">sees what a scanner is shown</text>
+
+    <rect x="78" y="206" width="184" height="34" rx="8" fill="#132218" stroke="#2f6a45"/>
+    <text x="170" y="228" class="t mid acc">password form</text>
+
+    <rect x="498" y="206" width="184" height="34" rx="8" fill="#1b2330" stroke="#37485e"/>
+    <text x="590" y="228" class="t mid dim">harmless decoy</text>
+
+    <path d="M170 192 L170 206" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
+    <path d="M590 192 L590 206" stroke="#4a5a70" stroke-width="1.5" marker-end="url(#ar)" fill="none"/>
+
+    <path d="M262 223 L498 223" stroke="#f87171" stroke-width="1.5" stroke-dasharray="5 4" fill="none"/>
+    <rect x="320" y="258" width="120" height="28" rx="14" fill="#2b1b1b" stroke="#a04040"/>
+    <text x="380" y="277" class="t mid dgr">they disagree</text>
+    <path d="M380 223 L380 258" stroke="#f87171" stroke-width="1.5" fill="none"/>
+  </svg>
+
+  <p class="caption">That disagreement is the detection. Neither half finds it alone.</p>
 </section>
 
 <section class="wrap" id="board">
-  <div class="rowhead">
-    <h2>Live threat board</h2>
-    <span class="pill" id="board-state">connecting…</span>
-  </div>
-  <p class="sub">Written by the adjudicator, never by a device. A sighting from a
-     browser only triggers a server-side check; it never becomes a verdict on
-     its own.</p>
+  <div class="rowhead"><h2>Threat board</h2><span class="pill" id="board-state">connecting…</span></div>
   <div class="stats" id="stats"></div>
   <div class="card tablewrap">
     <table id="threats">
-      <thead><tr><th>Host</th><th>Class</th><th>Evidence</th><th>Age</th></tr></thead>
+      <thead><tr><th>Host</th><th>Class</th><th>Evidence</th><th>Seen</th></tr></thead>
       <tbody id="threat-rows"><tr><td colspan="4" class="empty">Loading…</td></tr></tbody>
     </table>
   </div>
+  <p class="caption">Written by the adjudicator, never by a device. A report from
+     a browser only triggers a server-side check.</p>
 </section>
 
 <section class="wrap" id="check">
   <h2>Check a link</h2>
-  <p class="sub">Runs the cloud observer only — what an automated client is
-     served at that URL. The on-device half needs the extension.</p>
+  <p class="caption" style="margin-bottom:16px">Shows the cloud half only — what an
+     automated client is served. The device half needs the extension.</p>
   <form class="card checkbox" id="check-form">
     <input type="url" id="check-url" placeholder="https://example.com/sign-in" required>
     <button class="btn primary" type="submit" id="check-btn">Check</button>
@@ -98,36 +100,36 @@
   <div id="check-result"></div>
 </section>
 
-<section class="wrap" id="privacy">
-  <h2>Privacy</h2>
+<section class="wrap">
+  <h2>What leaves your device</h2>
   <div class="grid2">
     <div class="card pad">
-      <h3>Never leaves your device</h3>
+      <div class="badge device">never sent</div>
       <ul class="ticks">
         <li>Screenshots and page content</li>
-        <li>Any page that asks for nothing sensitive — not analysed, not logged</li>
-        <li>Your IP address — never written to any collection</li>
+        <li>Anything you type</li>
+        <li>Pages that ask for nothing sensitive</li>
+        <li>Your IP address</li>
+        <li>Anything about a private or internal site</li>
       </ul>
     </div>
     <div class="card pad">
-      <h3>Sent, only when a page is flagged</h3>
+      <div class="badge cloud">sent when a page is flagged</div>
       <ul class="ticks">
-        <li>The host, because that is what other devices must match</li>
-        <li>A hash of the path; the query string is dropped before hashing</li>
-        <li>Which signals fired, and coarse context</li>
+        <li>The host, so others can be warned</li>
+        <li>The path, so it can be checked</li>
+        <li>Which signals fired</li>
+        <li>A random anonymous id, to count people not reloads</li>
       </ul>
     </div>
   </div>
-  <p class="fine">Telemetry is off until you turn it on at onboarding. Declining
-    keeps full local protection. Sightings are kept for 30 days. Your browser is
-    never used as a crawler: a sighting only ever records a page you visited
-    yourself.</p>
+  <p class="caption">Off until you turn it on. Declining keeps full local
+     protection. <a href="/privacy.html">Full policy</a>.</p>
 </section>
 </main>
 
 <footer class="wrap">
-  <p>Cloaked · Apache-2.0 · <a href="https://github.com/dhananjaypai08/cloaked">GitHub</a> · <a href="/privacy.html">Privacy policy</a></p>
-  <p class="fine">A hackathon project, not a commercial security product.</p>
+  <p>Cloaked · Apache-2.0 · <a href="https://github.com/dhananjaypai08/cloaked">GitHub</a> · <a href="/privacy.html">Privacy</a></p>
 </footer>
 <script type="module" src="app.js"></script>
 </body>

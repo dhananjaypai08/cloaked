@@ -91,3 +91,22 @@ footer a{color:var(--accent)}
  .nav nav a{font-size:13px}
  .brand b{display:none}
 }
+
+/* --- figure ------------------------------------------------------------- */
+.fig{width:100%;height:auto;display:block;margin:4px 0 14px}
+.fig .t{font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;fill:#E6EDF7}
+.fig .mid{text-anchor:middle;font-size:13px}
+.fig .h{font-size:15px;font-weight:600}
+.fig .s{font-size:12.5px;fill:#8B9AAF}
+.fig .lbl{font-size:10px;letter-spacing:.08em;font-weight:600}
+.fig .acc{fill:#4ADE80}
+.fig .inf{fill:#7DD3FC}
+.fig .dim{fill:#8B9AAF}
+.fig .dgr{fill:#F87171;font-size:12px}
+.caption{color:var(--muted);font-size:13.5px;max-width:62ch;margin-top:6px}
+.caption a{color:var(--accent)}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero{padding:72px 20px 40px}
+section{padding:52px 0}
+.rowhead{margin-bottom:18px}
+.grid2 .badge{margin-bottom:14px}
