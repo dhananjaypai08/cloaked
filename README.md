@@ -33,30 +33,18 @@ flowchart LR
     style B fill:#FFFFFF,stroke:#D0D5DD,color:#667085,stroke-dasharray: 4 4
 ```
 
-The same web address answers differently depending on who asks. In our own
-test page, a person is shown a sign-in form for an invented cloud provider,
-while a scanner is shown a dull, unrelated property listing:
+The same web address answers differently depending on who asks. These two
+screenshots are the **same URL** on our own test page: a real person is shown a
+sign-in form for an invented cloud provider, while a scanner is shown a dull,
+unrelated property listing and moves on.
 
-```
-                  https://.../fixture/...
-                           |
-          +----------------+----------------+
-          |                                 |
-   a real person                      a scanner
-          |                                 |
-  +----------------+               +------------------+
-  |  Sign in       |               |  Parkside        |
-  |  Northwind     |               |  Lettings        |
-  |  Cloud         |               |  2 bed flat      |
-  |  [email____]   |               |  GBP 1,250/mo    |
-  |  [pass_____]   |               |  (nothing of     |
-  |  ( Sign in )   |               |   interest)      |
-  +----------------+               +------------------+
-    credentials stolen               scanner moves on
-```
+| What a real person is shown | What a scanner is shown |
+|:---:|:---:|
+| ![A fake cloud-console sign-in form](docs/images/person-view.jpg) | ![An unrelated property listing](docs/images/scanner-view.jpg) |
+| Credentials get stolen | Looks harmless, never blocked |
 
-You can see both, live and side by side, on the
-[console](https://cloaked-98efd.web.app/#see). Both panels load the exact same
+Both brands are invented. You can see both pages live, side by side, on the
+[console](https://cloaked-98efd.web.app/#see), each loading the exact same
 address.
 
 The scanner never sees the fake form, so the page is never listed. Microsoft
