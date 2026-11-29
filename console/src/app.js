@@ -8,7 +8,7 @@ import { getAuth, signInAnonymously } from "firebase/auth";
 import { collection, getFirestore, limit, onSnapshot, orderBy, query } from "firebase/firestore";
 
 import { firebaseConfig, isConfigured } from "../../extension/src/shared/firebase-config.js";
-import { crawlerPrompt, parsePerception } from "../../extension/src/shared/schema.js";
+import { CLOUD_MODEL, crawlerPrompt, parsePerception } from "../../extension/src/shared/schema.js";
 import { APPCHECK_DEBUG_TOKEN, RECAPTCHA_SITE_KEY } from "./config.js";
 
 const $ = (id) => document.getElementById(id);
@@ -78,7 +78,7 @@ const ai = getAI(app, { backend: new GoogleAIBackend() });
 const crawlerModel = getGenerativeModel(ai, {
   mode: InferenceMode.ONLY_IN_CLOUD,
   inCloudParams: {
-    model: "gemini-3.8-flash",
+    model: CLOUD_MODEL,
     tools: [{ urlContext: {} }, { googleSearch: {} }],
     generationConfig: { temperature: 0 },
   },

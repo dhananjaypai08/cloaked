@@ -16,7 +16,7 @@ import { addDoc, collection, getDocs, getFirestore, limit, orderBy, query, serve
 import { fetchAndActivate, getRemoteConfig, getValue } from "firebase/remote-config";
 
 import { deviceAvailability } from "../shared/engine.js";
-import { PERCEPTION_JSON_SCHEMA, crawlerPrompt, parsePerception, perceptionPrompt } from "../shared/schema.js";
+import { CLOUD_MODEL, PERCEPTION_JSON_SCHEMA, crawlerPrompt, parsePerception, perceptionPrompt } from "../shared/schema.js";
 
 // Injected at build time from .env.local; never committed.
 const DEBUG_TOKEN = typeof __APPCHECK_DEBUG_TOKEN__ === "string" ? __APPCHECK_DEBUG_TOKEN__ : "";
@@ -104,7 +104,7 @@ function init() {
     state.crawlerModel = getGenerativeModel(ai, {
       mode: InferenceMode.ONLY_IN_CLOUD,
       inCloudParams: {
-        model: "gemini-3.8-flash",
+        model: CLOUD_MODEL,
         tools: [{ urlContext: {} }, { googleSearch: {} }],
         generationConfig: { temperature: 0 },
       },
@@ -114,7 +114,7 @@ function init() {
     state.crawlerFallback = getGenerativeModel(ai, {
       mode: InferenceMode.ONLY_IN_CLOUD,
       inCloudParams: {
-        model: "gemini-3.8-flash",
+        model: CLOUD_MODEL,
         tools: [{ urlContext: {} }],
         generationConfig: { temperature: 0 },
       },
@@ -123,7 +123,7 @@ function init() {
     state.brandModel = getGenerativeModel(ai, {
       mode: InferenceMode.ONLY_IN_CLOUD,
       inCloudParams: {
-        model: "gemini-3.8-flash",
+        model: CLOUD_MODEL,
         tools: [{ googleSearch: {} }],
         generationConfig: { temperature: 0 },
       },

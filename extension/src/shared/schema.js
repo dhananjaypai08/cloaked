@@ -1,3 +1,12 @@
+// The cloud-side model.
+//
+// gemini-3.5-flash-lite rather than a larger Flash model: it is the SDK's own
+// default, it is documented as supporting the URL context tool, and it has
+// free-tier quota. The larger model returned 429 "exceeded your current quota"
+// on the very first call, which is a quota allocation of zero rather than a
+// rate limit that would clear.
+export const CLOUD_MODEL = "gemini-3.5-flash-lite";
+
 // The perception schema.
 //
 // Both observers fill the SAME shape: Gemini Nano on the device, and cloud
