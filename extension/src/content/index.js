@@ -130,13 +130,21 @@ async function requestSecondVantage(localVerdict) {
   }
 }
 
-function apply(verdict) {
+async function apply(verdict) {
   if (!verdict || typeof verdict.tier !== "number") {
     releaseAndClear();
     return;
   }
+  // Tell the overlay whether this site will be reported.
+  try {
+    const policy = await getPolicy();
+    verdict.reportState = policy.telemetryEnabled ? "sent" : "off";
+  } catch { /* leave undefined */ }
 
   const handlers = {
+    onReport: () => {
+      chrome.runtime.sendMessage({ type: "REPORT_NOW", host: HOST, url: location.href }).catch(() => {});
+    },
     onBack: () => {
       if (history.length > 1) history.back();
       else location.replace("about:blank");

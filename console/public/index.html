@@ -13,6 +13,7 @@
     <a class="brand" href="#top"><img src="mark.svg" alt=""><span>Cloaked</span></a>
     <nav>
       <a href="#cloaking">Cloaking</a>
+      <a href="#see">See it</a>
       <a href="#how">How it works</a>
       <a href="#hybrid">Hybrid AI</a>
       <a href="#board">Threat list</a>
@@ -76,6 +77,30 @@
       <div class="tech"><div class="icon"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/><path d="M7 10.2l2 2 4-4.4"/></svg></div>
         <div><h3>Human checks</h3><p>A CAPTCHA in front of the form stops scanners from ever reaching it. Microsoft counted over 100 million of these attacks in a year.</p></div></div>
     </div>
+  </div>
+</section>
+
+<section id="see" style="background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="wrap">
+    <div class="sectionhead">
+      <h2>See it for yourself</h2>
+      <p class="sub">Both panels below load the <strong>exact same web address</strong>. The left is what
+        a real person is shown. The right is what a security scanner is shown. This is live.</p>
+    </div>
+    <div class="compare">
+      <figure>
+        <figcaption><span class="chip person">What a person sees</span></figcaption>
+        <div class="frame"><iframe title="What a person sees" loading="lazy"
+          src="https://cloaked-fixture.cloaked-hybridai.workers.dev/fixture/buildhybridai/?as=person&e=you@example.com"></iframe></div>
+      </figure>
+      <figure>
+        <figcaption><span class="chip scan">What a scanner sees</span></figcaption>
+        <div class="frame"><iframe title="What a scanner sees" loading="lazy"
+          src="https://cloaked-fixture.cloaked-hybridai.workers.dev/fixture/buildhybridai/?as=scanner"></iframe></div>
+      </figure>
+    </div>
+    <p class="caption">A phishing server decides which page to send by looking at who is asking. The
+      scanner is served the dull listing and reports nothing, so the fake sign-in is never blocked.</p>
   </div>
 </section>
 

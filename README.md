@@ -6,7 +6,7 @@
 
 **Catches phishing pages that show scanners a harmless page and show you the real one.**
 
-[Download the extension](https://github.com/dhananjaypai08/cloaked/releases/latest) · [Live console](https://cloaked-98efd.web.app) · [Demo](DEMO.md)
+[Download the extension](https://github.com/dhananjaypai08/cloaked/releases/latest) · [Live console](https://cloaked-98efd.web.app)
 
 </div>
 
@@ -21,17 +21,43 @@ a CAPTCHA, and decides what to send.
 
 ```mermaid
 flowchart LR
-    S["Security scanner"] -->|"same address"| P["Phishing server"]
-    V["You"] -->|"same address"| P
-    P -->|"harmless page"| S
+    V["You<br/>(real browser)"] -->|"GET the link"| P["Phishing server<br/>checks who is asking"]
+    S["Security scanner"] -->|"GET the same link"| P
     P -->|"fake sign-in form"| V
-    S -.->|"nothing to report"| B["Blocklist stays empty"]
+    P -->|"unrelated harmless page"| S
+    S -.->|"looks safe,<br/>nothing reported"| B["Blocklist<br/>stays empty"]
 
     style P fill:#FEF3F2,stroke:#B42318,color:#101828
     style V fill:#EEF2FF,stroke:#3E63DD,color:#101828
     style S fill:#F2F4F7,stroke:#98A2B3,color:#101828
     style B fill:#FFFFFF,stroke:#D0D5DD,color:#667085,stroke-dasharray: 4 4
 ```
+
+The same web address answers differently depending on who asks. In our own
+test page, a person is shown a sign-in form for an invented cloud provider,
+while a scanner is shown a dull, unrelated property listing:
+
+```
+                  https://.../fixture/...
+                           |
+          +----------------+----------------+
+          |                                 |
+   a real person                      a scanner
+          |                                 |
+  +----------------+               +------------------+
+  |  Sign in       |               |  Parkside        |
+  |  Northwind     |               |  Lettings        |
+  |  Cloud         |               |  2 bed flat      |
+  |  [email____]   |               |  GBP 1,250/mo    |
+  |  [pass_____]   |               |  (nothing of     |
+  |  ( Sign in )   |               |   interest)      |
+  +----------------+               +------------------+
+    credentials stolen               scanner moves on
+```
+
+You can see both, live and side by side, on the
+[console](https://cloaked-98efd.web.app/#see). Both panels load the exact same
+address.
 
 The scanner never sees the fake form, so the page is never listed. Microsoft
 counted over 100 million CAPTCHA-gated phishing attacks between July 2025 and
@@ -212,13 +238,6 @@ Remote Config, Cloud Functions and Hosting.
    and choose the folder.
 3. Follow onboarding: grant site access, download the on-device model, and turn
    on reporting if you want to warn other people.
-
-Then open the test page, which shows scanners a harmless page and browsers a
-fake sign-in form:
-
-```text
-https://cloaked-fixture.cloaked-hybridai.workers.dev/fixture/buildhybridai/?e=you@example.com
-```
 
 Requires desktop Chrome 138 or later.
 

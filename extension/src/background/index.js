@@ -6,7 +6,7 @@
 import { TIER } from "../shared/constants.js";
 import { fuse } from "../shared/fuse.js";
 import { isPrivateHost } from "../shared/hosts.js";
-import { getPolicy, policyForFusion, trustHost } from "../shared/policy.js";
+import { getPolicy, policyForFusion, setPolicy, trustHost } from "../shared/policy.js";
 import { compareVantages } from "../shared/vantage.js";
 import { SYNC_ALARM, scheduleSync, sync } from "./sync.js";
 
@@ -223,6 +223,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         .then(() => dropRuleFor(msg.host))
         .then(() => sendResponse({ ok: true }))
         .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+      return true;
+
+    case "REPORT_NOW":
+      (async () => {
+        await setPolicy({ telemetryEnabled: true });
+        const v = await recallVerdict(sender?.tab?.id);
+        const verdict = v || { host: msg.host, fired: [], score: 0, tier: 2, solicitations: ["credential"] };
+        reportedHosts.delete(msg.host);
+        await secondVantage({ url: msg.url || v?.url, host: msg.host, verdict }, sender);
+      })().then(() => sendResponse({ ok: true })).catch((e) => sendResponse({ ok: false, error: e?.message }));
       return true;
 
     case "SYNC_NOW":

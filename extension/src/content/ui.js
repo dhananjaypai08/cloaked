@@ -47,6 +47,10 @@ h1 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; color: #101828; 
 ul { list-style: none; padding: 0 22px 6px 72px; display: grid; gap: 8px; }
 li { display: flex; gap: 10px; font-size: 13px; color: var(--text-2); align-items: flex-start; }
 li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--warn); margin-top: 7px; flex: none; }
+.report { display: flex; gap: 8px; align-items: center; padding: 12px 22px 0; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap; }
+.report.done { color: var(--ok); }
+.report svg { flex: none; }
+.report .link { background: none; border: none; color: var(--accent); font-weight: 600; cursor: pointer; padding: 0; font-size: 12.5px; text-decoration: underline; }
 .foot { display: flex; gap: 8px; padding: 16px 22px; border-top: 1px solid var(--border);
   margin-top: 14px; flex-wrap: wrap; background: #FCFCFD; }
 button { font: 500 13px -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; border-radius: 8px;
@@ -109,6 +113,17 @@ function el(tag, cls, text) {
   if (cls) n.className = cls;
   if (text != null) n.textContent = text; // textContent only: model output is untrusted
   return n;
+}
+
+function reportIcon(ok) {
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("width", "15"); svg.setAttribute("height", "15");
+  svg.setAttribute("fill", "none"); svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8"); svg.setAttribute("stroke-linecap", "round"); svg.setAttribute("stroke-linejoin", "round");
+  const p = document.createElementNS(svgNS, "path");
+  p.setAttribute("d", "M3.5 8.5l3 3 6-7"); svg.append(p);
+  return svg;
 }
 
 function inferenceBadge(source) {
@@ -176,6 +191,20 @@ export function showInterlock(v, handlers) {
   if (meta.childNodes.length) card.append(meta);
 
   if (!v.pending) {
+    // What is happening with reporting, and a way to do it if it is off. The
+    // report is otherwise automatic, so people could not tell it had happened.
+    const report = el("div", "report");
+    if (v.reportState === "sent") {
+      report.className = "report done";
+      report.append(reportIcon(true), el("span", null, "Reported to Cloaked, so other people are warned about this site."));
+    } else if (v.reportState === "off") {
+      report.append(el("span", null, "Reporting is off. Other people will not be warned about this site."));
+      const btn = el("button", "link", "Report it");
+      btn.addEventListener("click", () => { handlers.onReport?.(); report.replaceChildren(reportIcon(true), el("span", null, "Thanks. Reported to warn other people.")); report.className = "report done"; });
+      report.append(btn);
+    }
+    if (v.reportState) card.append(report);
+
     const foot = el("div", "foot");
     const back = el("button", "primary", "Take me back");
     back.addEventListener("click", handlers.onBack);
