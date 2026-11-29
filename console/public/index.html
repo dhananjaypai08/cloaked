@@ -132,40 +132,39 @@
   <div class="wrap">
     <div class="sectionhead">
       <h2>The full picture</h2>
-      <p class="sub">You open a link, your device judges it with Gemini Nano using rules already synced from
-        the cloud, and a dangerous page is blocked before you can submit. Only the address is reported. A
-        server checks the same link itself, confirms cloaking, and that spreads to every device. The cloud
-        also pulls public phishing feeds daily and ships them as rules, so each device keeps working offline.</p>
+      <p class="sub">The parts and how they stay in sync. The extension (content script, service worker,
+        offscreen page) runs Gemini Nano on your device and calls cloud Gemini to check an address. It reports
+        only the address; a Cloud Function checks the site itself and confirms it. Confirmed threats and the
+        daily rules pack sync back to every browser, so each one blocks known sites instantly, even offline.</p>
     </div>
     <div class="card" style="padding:24px;overflow-x:auto">
       <pre class="mermaid">
-flowchart TB
-    subgraph device["On your device - works offline"]
+flowchart LR
+    subgraph browser["Your browser - the extension"]
         direction TB
-        U["You open a link"]
-        LOCK["The extension spots a login form<br/>and locks the fields"]
-        NANO["Gemini Nano reads a screenshot and a<br/>page summary and judges it, on device"]
-        RULES["Synced rules<br/>known-bad list, trusted list, weights"]
-        V{"Combine into<br/>a verdict"}
-        BLK["Block before you can submit"]
-        U --> LOCK --> NANO --> V
-        RULES --> V
-        V --> BLK
+        CS["Content script<br/>locks login fields,<br/>shows the verdict"]
+        SW["Service worker<br/>scores, blocks,<br/>syncs the lists"]
+        OFF["Offscreen page<br/>Firebase AI Logic"]
+        CS <--> SW
+        SW <--> OFF
     end
-    subgraph cloud["In the cloud - Firebase"]
+    NANO["Gemini Nano<br/>on-device model"]
+    subgraph cloud["Cloud - Firebase"]
         direction TB
-        SRV["A server fetches the same link itself<br/>Gemini + URL context"]
-        CMP["Compare your browser's reading<br/>with what the scanner is shown"]
-        LIST[("Shared threat list")]
-        FEEDS["Public phishing feeds<br/>pulled every day"]
-        PACK["Rules pack"]
-        SRV --> CMP --> LIST
-        FEEDS --> PACK
-        LIST --> PACK
+        AIL["AI Logic<br/>cloud Gemini + URL context"]
+        FN["Cloud Function<br/>server-side check"]
+        FS[("Firestore<br/>reports + threat list")]
+        CFG["Remote Config + Hosting<br/>rules pack, settings"]
     end
-    BLK -. "report the address only" .-> SRV
-    PACK == "sync rules for offline use" ==> RULES
-    LIST == "every device blocks it" ==> device
+    FEEDS["Public phishing feeds<br/>Phishing.Database, OpenPhish"]
+    OFF <==>|"runs inference on device"| NANO
+    OFF -->|"check the address"| AIL
+    SW -->|"report the address only"| FS
+    FS --> FN
+    FN -->|"fetches the site itself, compares, confirms"| FS
+    FEEDS -->|"pulled daily"| CFG
+    FS ==>|"sync confirmed threats"| SW
+    CFG ==>|"sync rules for offline use"| SW
       </pre>
     </div>
   </div>
