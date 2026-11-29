@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy policy — Cloaked</title>
+<link rel="icon" href="icons/icon-128.png">
+<link rel="stylesheet" href="styles.css">
+<style>
+ main.doc{width:min(720px,100%);margin:0 auto;padding:40px 20px 80px}
+ main.doc h2{margin-top:36px}
+ main.doc h3{margin-top:24px}
+ main.doc p,main.doc li{color:var(--muted);font-size:14.5px}
+ main.doc li{margin-left:18px;margin-bottom:6px}
+ main.doc ul{margin:10px 0}
+ main.doc strong{color:var(--text)}
+ .updated{font-size:12.5px;color:var(--muted);margin-top:8px}
+ table.pol{width:100%;border-collapse:collapse;margin:16px 0;font-size:13.5px}
+ table.pol th,table.pol td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:top}
+ table.pol th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap navrow">
+  <a class="brand" href="/"><img src="icons/icon-128.png" alt=""><b>Cloaked</b></a>
+  <nav><a href="/">Home</a></nav>
+</div></header>
+
+<main class="doc">
+<h1>Privacy policy</h1>
+<p class="updated">Last updated 29 November 2026</p>
+
+<p>Cloaked is a browser extension that warns you when a web page is trying to
+collect credentials or other sensitive information. This policy describes
+exactly what it does with data. It is written to be read, not to be waved at.</p>
+
+<h2>The short version</h2>
+<p>Pages are analysed <strong>on your own device</strong>. The content of the
+pages you visit never leaves your machine. When a page is flagged as suspicious
+and you have turned telemetry on, Cloaked sends the page's <strong>host name</strong>
+and which warning signals fired — never the page, never what you typed, never a
+screenshot.</p>
+
+<h2>What stays on your device, always</h2>
+<ul>
+  <li>Screenshots of pages. Taken only when a page asks for something sensitive, analysed locally by the on-device model, then discarded.</li>
+  <li>Page content and the structural digest built from it.</li>
+  <li>Anything you type, including passwords, codes and card numbers. Cloaked never reads the value of a field.</li>
+  <li>Your browsing on any page that does not ask for sensitive information. Those pages are not analysed and not logged.</li>
+  <li>Hosts you choose to trust.</li>
+</ul>
+
+<h2>What is sent, and when</h2>
+<p>Only if you enable telemetry during onboarding, and only when a page reaches
+the "interlock" level or above:</p>
+<table class="pol">
+  <tr><th>Data</th><th>Why</th></tr>
+  <tr><td>The host name, in clear</td><td>It is what other devices must match to protect their users</td></tr>
+  <tr><td>A hash of the path</td><td>To tell pages apart on one host. The query string and fragment are removed before hashing</td></tr>
+  <tr><td>Which signals fired, and the score</td><td>To decide whether to warn other people</td></tr>
+  <tr><td>The model's structured judgement</td><td>Fixed fields only, such as "asks for a password", never page text</td></tr>
+  <tr><td>Country, device class, arrival type</td><td>To show who a campaign targets</td></tr>
+</table>
+
+<h3>What is never sent</h3>
+<ul>
+  <li>The full URL, the query string or the fragment.</li>
+  <li>Your IP address. It is not written to any database.</li>
+  <li>Your name, email address or any account identifier. Sign-in is anonymous.</li>
+  <li>Any page content, screenshot or form value.</li>
+</ul>
+
+<h2>Private and internal sites</h2>
+<p>Cloaked never analyses, reports or shares anything about a page on a private
+address. That includes intranet hostnames, <code>localhost</code>, private IP
+ranges, and names ending in <code>.local</code>, <code>.internal</code> or
+<code>.test</code>. A company portal or a router page is skipped entirely.</p>
+
+<h2>Your browser is never used as a crawler</h2>
+<p>Cloaked does not fetch pages on anyone else's behalf. A report only ever
+records a page you chose to visit yourself.</p>
+
+<h2>Retention</h2>
+<p>Reports are kept for 30 days and then deleted. Entries on the shared threat
+list expire on their own: three days for an unconfirmed one, seven for a
+confirmed one.</p>
+
+<h2>Your choices</h2>
+<ul>
+  <li><strong>Telemetry is off unless you turn it on.</strong> Declining keeps full local protection; you simply do not contribute to the shared list.</li>
+  <li>You can mark any site as trusted, which stops Cloaked acting on it.</li>
+  <li>You can pause protection from the toolbar at any time.</li>
+  <li>Uninstalling removes all local data. Because reports carry no identifier, there is no account to delete.</li>
+</ul>
+
+<h2>Third parties</h2>
+<p>Cloaked uses Google Firebase for the shared threat list and Google's Gemini
+models for analysis. When analysis runs on your device, nothing is sent to
+Google. When the cloud half runs, it is sent a <em>URL</em> to look at — the
+same URL an ordinary scanner would fetch — and not your copy of the page.
+Google's handling of that request is covered by the
+<a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+
+<h2>Contact</h2>
+<p>Cloaked is an open-source project. Please raise anything you find at
+<a href="https://github.com/dhananjaypai08/cloaked/issues">github.com/dhananjaypai08/cloaked/issues</a>.</p>
+
+<p class="updated">This is a hackathon project, not a commercial security
+product. It is provided under the Apache-2.0 licence, without warranty.</p>
+</main>
+
+<footer class="wrap"><p>Cloaked · Apache-2.0 · <a href="https://github.com/dhananjaypai08/cloaked">GitHub</a></p></footer>
+</body></html>

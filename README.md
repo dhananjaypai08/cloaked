@@ -85,26 +85,62 @@ Other Firebase products: **App Check** (required by AI Logic), **Firestore**,
 - **It fails open.** Any error, timeout or missing model releases the fields. No
   path leaves a page blocked because something broke.
 
+## Trust and abuse resistance
+
+A shared blocklist is itself an attack surface: whoever can write to it can deny
+service to a legitimate site. The rule is that **no client-supplied claim reaches
+another device's enforcement path without server-side corroboration.**
+
+| Attack | What stops it |
+|---|---|
+| Forged sighting | A sighting only *triggers* adjudication. Clients cannot write to `threats`. |
+| Forged cloud verdict | The adjudicator does its own fetch and RDAP lookup. The client's cloud view is recorded, never trusted. |
+| Flagging a legitimate site | Allowlist veto, shared-platform exclusion, domain-age guard, interlock ceiling for uncorroborated cloaking, short TTL. |
+| Prompt injection from the page | Monotonic fusion, schema-constrained output, injection flag as its own signal. |
+| SSRF through the adjudicator | Private hosts refused before *and after* every redirect — the cloud metadata endpoint is one hop away. |
+
 ## Run it
 
 ```bash
 npm install && npm run build
 ```
 
-Then load `dist/` at `chrome://extensions` with Developer mode on. Onboarding
-opens automatically.
-
-Full prerequisites, including the Gemini Nano download and Firebase setup, are
-in [SETUP.md](SETUP.md). The design and its trade-offs are in [PLAN.md](PLAN.md).
+Load `dist/` at `chrome://extensions` with Developer mode on. Onboarding opens
+automatically.
 
 ```bash
-node --test test/
+npm test
+```
+
+Prerequisites, including the Gemini Nano download and Firebase setup, are in
+[SETUP.md](SETUP.md). Deployment is in [DEPLOY.md](DEPLOY.md). The design and
+its trade-offs are in [PLAN.md](PLAN.md).
+
+The Firebase config is injected at build time from `.env.local`, so it is not in
+this repository — see `firebase-config.example.json`.
+
+## Layout
+
+```
+extension/src/shared/    detection core, shared by every context
+            /content/    trigger, interlock, in-page UI
+            /background/ reputation, screenshot, fusion, sync
+            /offscreen/  Firebase AI Logic — both observers live here
+functions/               adjudicator, broadcast rules, demo fixture
+console/                 hosted threat board and link pre-check
+test/                    35 tests, no deploy needed
 ```
 
 ## Status
 
-Built during the #BuildHybridAI submission period (Nov 2026). See PLAN.md for
-what is deliberately deferred.
+Built during the #BuildHybridAI submission period (Nov 2026).
+
+Working: the interlock, on-device perception, the vantage differential,
+server-side adjudication, threat sync, navigation blocking, the console.
+
+Deferred, and named as such rather than implied: kit fingerprinting, a labelled
+corpus and tuned thresholds, multi-region crawler vantages, and Chrome Web Store
+review. See PLAN.md.
 
 ## Licence
 
