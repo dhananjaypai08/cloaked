@@ -245,12 +245,16 @@ brew install --cask google-cloud-sdk
 gcloud auth login
 ```
 
-Get the project number from
-https://console.firebase.google.com/project/cloaked-98efd/settings/general — then:
+The project number is **739974386379**:
 
 ```bash
-gcloud projects add-iam-policy-binding cloaked-98efd --member="serviceAccount:PROJECT_NUMBER-compute@developer.gserviceaccount.com" --role="roles/cloudbuild.builds.builder"
+gcloud projects add-iam-policy-binding cloaked-98efd --member="serviceAccount:739974386379-compute@developer.gserviceaccount.com" --role="roles/cloudbuild.builds.builder"
 ```
+
+The compute service account only exists once billing is linked, so run this
+after the Blaze upgrade, not before. When a first function deploy fails the
+error usually blames an organization policy — read past that, the cause is
+almost always this missing binding.
 
 ---
 
