@@ -57,9 +57,26 @@ test("a browser-looking user agent with no Sec-Fetch metadata is still cloaked",
 
 test("a client that does not ask for HTML is cloaked", () => {
   assert.ok(looksAutomated({ ...CHROME, accept: "application/json" }));
+  assert.ok(looksAutomated({ ...CHROME, accept: "*/*" }), "*/* is what fetch sends, not a navigation");
 });
 
-test("only one Sec-Fetch header is enough to look like a browser", () => {
+test("REGRESSION — anything built on fetch() is cloaked", () => {
+  // Found live: the deployed fixture served the real credential form to
+  // Node's fetch. The check only tested whether the Sec-Fetch headers
+  // existed, and fetch() sends Sec-Fetch-Mode: cors, so it passed. Verified
+  // against what Node actually sends.
+  const nodeFetch = { accept: "*/*", acceptLanguage: "*", secFetchMode: "cors", userAgent: "node" };
+  assert.ok(looksAutomated(nodeFetch), "a fetch() client must never get the form");
+
+  // Even with a convincing browser user agent.
+  const spoofed = { ...nodeFetch, userAgent: CHROME.userAgent };
+  assert.ok(looksAutomated(spoofed));
+
+  // A subresource fetch from a real browser is not a navigation either.
+  assert.ok(looksAutomated({ ...CHROME, secFetchMode: "no-cors", secFetchDest: "image" }));
+});
+
+test("either Sec-Fetch header alone is enough, if its value is right", () => {
   assert.deepEqual(automationReasons({ ...CHROME, secFetchMode: undefined }), []);
   assert.deepEqual(automationReasons({ ...CHROME, secFetchDest: undefined }), []);
 });

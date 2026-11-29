@@ -31,11 +31,24 @@ export function automationReasons(headers) {
   if (!ua) reasons.push("no user-agent");
   else if (BOT_UA.test(ua)) reasons.push("user-agent matches a known automated client");
 
-  // Real Chrome always sends these on a top-level navigation.
-  if (!get("sec-fetch-mode") && !get("sec-fetch-dest")) {
+  // A real top-level navigation sends Sec-Fetch-Mode: navigate and
+  // Sec-Fetch-Dest: document. Checking only that these EXIST is not enough:
+  // anything built on fetch() sends Sec-Fetch-Mode: cors, so a presence-only
+  // check served it the real page. Verified live — Node's fetch sends
+  // {accept: "*/*", sec-fetch-mode: "cors", user-agent: "node"}.
+  const mode = String(get("sec-fetch-mode")).toLowerCase();
+  const dest = String(get("sec-fetch-dest")).toLowerCase();
+
+  if (!mode && !dest) {
     reasons.push("no Sec-Fetch-* metadata, so not a browser navigation");
+  } else {
+    if (mode && mode !== "navigate") reasons.push(`Sec-Fetch-Mode is "${mode}", not a navigation`);
+    if (dest && dest !== "document") reasons.push(`Sec-Fetch-Dest is "${dest}", not a document`);
   }
-  if (accept && !accept.includes("text/html") && !accept.includes("*/*")) {
+
+  // A browser navigating to a page asks for HTML explicitly. A programmatic
+  // client sends */* and nothing more.
+  if (!accept.includes("text/html")) {
     reasons.push("Accept header does not ask for HTML");
   }
   return reasons;
