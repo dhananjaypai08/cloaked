@@ -1,0 +1,22 @@
+{
+  "name": "cloaked",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Evasive-phishing defence. On-device Gemini Nano sees what the page shows the victim; cloud Gemini sees what it shows the scanner.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "console:build": "node scripts/build-console.mjs",
+    "deploy:rules": "firebase deploy --only firestore",
+    "deploy:hosting": "firebase deploy --only hosting",
+    "deploy:functions": "firebase deploy --only functions"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  },
+  "dependencies": {
+    "firebase": "13.4.0"
+  }
+}

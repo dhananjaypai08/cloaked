@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Cloaked — evasive phishing defence",
+  "version": "0.1.0",
+  "description": "Judges the page you are actually looking at, on-device, the moment it asks for credentials — then compares it with what a scanner is served.",
+  "minimum_chrome_version": "138",
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting",
+    "offscreen",
+    "tabs",
+    "webNavigation",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "optional_host_permissions": ["<all_urls>"],
+  "web_accessible_resources": [
+    {
+      "resources": ["interstitial.html", "interstitial.js", "icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

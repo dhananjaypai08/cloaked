@@ -104,44 +104,42 @@ To test the "no model" path later, launch Chrome with an empty profile:
 
 ## Part B — Firebase
 
-Console labels below are current as of the docs read on 29 Nov 2026. Firebase has
-renamed several sections recently (it is **Security > App Check**, not Build).
+Project: **`cloaked-98efd`**. Web app **`cloaked-web`** already exists.
 
-### B1. Create the project and turn on AI Logic
+> **"Unregistered" is not an error.** On the AI Logic *All apps* page, that word is in
+> the **App Check** column. It means the app has no App Check attestation provider
+> yet, which is step B7. The app itself is registered and AI Logic is on.
 
-1. Go to https://console.firebase.google.com/ and click **Add project**.
-2. Enter a project name. Click the **Edit** icon if you want to fix the project ID —
-   **it cannot be changed later**.
-3. Accept the terms, click **Continue**.
-4. Google Analytics: **skip it**. Nothing we use needs it.
-5. Click **Create project**.
-6. In the left nav, go to **AI Services > AI Logic**, click **Get started**.
-7. When asked for a Gemini API provider, choose **Gemini Developer API**.
-8. Let the guided workflow finish. It enables `generativelanguage.googleapis.com` and
-   `firebasevertexai.googleapis.com`, provisions a service account, and **turns on
-   App Check enforcement for AI Logic automatically**.
+Console labels below are current as of 29 Nov 2026. Firebase renamed several
+sections recently — it is **Security > App Check**, not Build.
+
+### B1. Project and AI Logic — DONE
+
+Project created, AI Logic enabled with the Gemini Developer API, `cloaked-web`
+registered. Nothing further here.
 
 Do not create or copy a Gemini API key anywhere. The SDK does not use one, and a key
 in the repo would breach the hackathon's no-secrets rule.
 
-### B2. Register the web app
+### B2. Get the firebaseConfig
 
-1. Project overview → click the **Web** icon (`</>`), or **Add app** if one exists.
-2. Nickname: `cloaked-console`. Click **Register app**.
-3. Copy the `firebaseConfig` object from the on-screen instructions and paste it into
-   a scratch file. I need it for both the console and the extension.
+https://console.firebase.google.com/project/cloaked-98efd/settings/general
 
-This config is not a secret — it ships in every Firebase web app — but note it does
-identify your project, so it goes in the repo as-is only because App Check is what
-actually guards access.
+Scroll to **Your apps**, select **cloaked-web**, choose the **Config** radio button.
+Copy the whole `firebaseConfig` object and paste it into `src/shared/firebase-config.js`
+(I create that file with a stub; replace the stub's contents).
 
-### B3. Upgrade to Blaze, then cap the spend
+This config is not a secret — it ships in every Firebase web app, and App Check is
+what actually guards access — so it is committed to the repo deliberately.
 
-1. Open https://console.firebase.google.com/project/_/overview?purchaseBillingPlan=metered
-2. Link a Cloud Billing account (it needs a payment method).
-3. Set a **budget alert** — but note Firebase's own wording: budget alerts "do *not*
-   cap your usage or charges".
-4. Because of that, also set a **spend cap** for **Firebase AI Logic** and **Cloud
+### B3. Blaze, then spend caps
+
+https://console.firebase.google.com/project/cloaked-98efd/overview?purchaseBillingPlan=metered
+
+1. Link a Cloud Billing account (needs a payment method).
+2. Set a **budget alert**. Firebase's own wording: budget alerts "do *not* cap your
+   usage or charges".
+3. Because of that, also set a **spend cap** on **Firebase AI Logic** and **Cloud
    Functions**. Firebase strongly recommends it for exactly these two, and a spend
    cap does pause new usage.
 
@@ -149,63 +147,73 @@ Blaze is needed only for Cloud Functions. Everything else we use has a free tier
 
 ### B4. Firestore
 
-1. **Databases & Storage > Firestore > Create database**.
-2. Location: pick one near you and **make it permanent in your mind** — it cannot be
-   changed afterwards. `asia-south1` (Mumbai) is the obvious choice.
-3. Starting mode: **Production mode**. Test mode would leave the database world-
-   writable, which is both a judging risk and an actual one.
-4. Click **Create**.
+https://console.firebase.google.com/project/cloaked-98efd/firestore
 
-I will write the security rules and deploy them with `firebase deploy --only firestore`.
+1. **Create database**.
+2. Location: **`asia-south1`** (Mumbai). **This cannot be changed afterwards.**
+3. Starting mode: **Production mode**. Test mode leaves the database world-writable.
+4. **Create**.
+
+I write the security rules and deploy them with `firebase deploy --only firestore`.
 
 ### B5. Anonymous authentication
 
-1. **Security > Authentication**.
-2. **Sign-in method** tab → enable the **Anonymous** provider.
+https://console.firebase.google.com/project/cloaked-98efd/authentication/providers
+
+**Sign-in method** tab → enable the **Anonymous** provider → **Save**.
+
+If the page shows a **Get started** button first, click that.
 
 ### B6. Remote Config
 
-1. **DevOps & Engagement > Remote Config**.
-2. Create one parameter so the console section exists; I will add the rest from code.
-   Name it `kill_switch`, default value `false`.
+https://console.firebase.google.com/project/cloaked-98efd/config
 
-### B7. App Check — the part with the most steps
+Create one parameter so the section exists; I add the rest from code.
 
-**Debug token for the extension** (the hackathon rules explicitly accept this):
+- Parameter name: `kill_switch`
+- Data type: **Boolean**
+- Default value: **false**
 
-1. **Security > App Check > Apps** tab.
-2. Find your app, click the **⋮** overflow menu, select **Manage debug tokens**.
-3. Create a token. Save the string somewhere outside the repo.
+Then **Publish changes**.
 
-I will wire it in via an untracked local file. It must never be committed — Firebase's
-docs say to delete a leaked token immediately, and the rules forbid secrets in the repo.
+### B7. App Check — this is the "Unregistered" you saw
 
-**reCAPTCHA Enterprise key for the hosted console:**
+https://console.firebase.google.com/project/cloaked-98efd/appcheck
 
-1. Google Cloud console → **Fraud Defense** page
-   (https://console.cloud.google.com/security/recaptcha), check you are in the same
-   project. Enable the reCAPTCHA Enterprise API if prompted.
-2. Click **Create key**. Display name: `cloaked-console`. Application type: **Web**.
-3. Leave **Disable domain verification** off.
-4. Add your Firebase Hosting domains: `YOUR-PROJECT.web.app` and
-   `YOUR-PROJECT.firebaseapp.com`.
+**B7a. Debug token for the extension** (the hackathon rules explicitly accept this):
+
+1. **Apps** tab → find `cloaked-web` → **⋮** overflow menu → **Manage debug tokens**.
+2. **Add debug token**, name it `local-dev`, let Firebase generate the value.
+3. Save the string into `.env.local` in the repo root as
+   `VITE_APPCHECK_DEBUG_TOKEN=...`. That file is gitignored. Never commit it —
+   Firebase says to delete a leaked token immediately, and the rules forbid secrets
+   in the repo.
+
+**B7b. reCAPTCHA Enterprise key for the hosted console:**
+
+1. https://console.cloud.google.com/security/recaptcha?project=cloaked-98efd — this
+   is the **Fraud Defense** page. Enable the reCAPTCHA Enterprise API if prompted.
+2. **Create key**. Display name `cloaked-console`. Application type **Web**.
+3. Leave **Disable domain verification** OFF.
+4. Domains: add `cloaked-98efd.web.app` and `cloaked-98efd.firebaseapp.com`.
 5. **Do not add `localhost`** — the docs call this out specifically; the debug token
    is the supported way to work locally.
-6. Do **not** turn on **Will you use challenges?** App Check needs a score-based key,
+6. Do **not** enable **Will you use challenges?** App Check needs a score-based key
    so users never see a puzzle.
-7. Click **Create key** and copy the key ID.
-8. Back in **Security > App Check > Apps**, register the web app with the
-   **reCAPTCHA Enterprise** provider and that key. Leave the TTL at the 1-hour default.
+7. **Create key**, copy the key ID.
+8. Back on the App Check **Apps** tab → `cloaked-web` → **Register** with the
+   **reCAPTCHA Enterprise** provider and that key ID. Leave TTL at 1 hour.
 
-Free quota is 10,000 assessments a month, and a token refresh costs one assessment,
-so a demo will not come close.
+That last step is what clears the "Unregistered" label.
 
-**Check enforcement:**
+Free quota is 10,000 assessments a month and a token refresh costs one, so a demo
+will not come close.
 
-1. **Security > App Check > APIs** tab, find the **Firebase AI Logic** row.
-2. If it says **Unenforced**: click the row → **Set up** → **Baseline protection** =
-   **Enforced** → **Continue** → **Replay protection** = **Disabled** → **Continue**
-   → **Continue**.
+**B7c. Confirm enforcement:**
+
+**APIs** tab → **Firebase AI Logic** row. If it says **Unenforced**: click the row →
+**Set up** → **Baseline protection** = **Enforced** → **Continue** → **Replay
+protection** = **Disabled** → **Continue** → **Continue**.
 
 Leave replay protection off. It would force limited-use tokens on every call, adding
 latency for no benefit here.
@@ -221,10 +229,8 @@ firebase login
 ```
 
 ```bash
-firebase projects:list
+firebase use cloaked-98efd
 ```
-
-The last command should list your new project — that confirms the login worked.
 
 ### B9. gcloud, for the server function only
 
@@ -239,11 +245,11 @@ brew install --cask google-cloud-sdk
 gcloud auth login
 ```
 
-Then substitute your project ID and project number (both are on the Firebase
-**Project settings** page) and run:
+Get the project number from
+https://console.firebase.google.com/project/cloaked-98efd/settings/general — then:
 
 ```bash
-gcloud projects add-iam-policy-binding PROJECT_ID --member="serviceAccount:PROJECT_NUMBER-compute@developer.gserviceaccount.com" --role="roles/cloudbuild.builds.builder"
+gcloud projects add-iam-policy-binding cloaked-98efd --member="serviceAccount:PROJECT_NUMBER-compute@developer.gserviceaccount.com" --role="roles/cloudbuild.builds.builder"
 ```
 
 ---
@@ -252,14 +258,16 @@ gcloud projects add-iam-policy-binding PROJECT_ID --member="serviceAccount:PROJE
 
 - [ ] A1 flag enabled, Chrome relaunched
 - [ ] A3 prints `available` with image input in the options
-- [ ] B1 project created, AI Logic on, Gemini Developer API chosen
-- [ ] B2 `firebaseConfig` saved to a scratch file
+- [x] B1 project created, AI Logic on, Gemini Developer API chosen
+- [ ] B2 `firebaseConfig` pasted into `src/shared/firebase-config.js`
 - [ ] B3 Blaze, budget alert, spend caps on AI Logic and Cloud Functions
-- [ ] B4 Firestore created in production mode
+- [ ] B4 Firestore created in `asia-south1`, production mode
 - [ ] B5 anonymous auth enabled
-- [ ] B6 `kill_switch` parameter exists
-- [ ] B7 debug token saved, reCAPTCHA key registered, AI Logic row says Enforced
-- [ ] B8 `firebase projects:list` shows the project
+- [ ] B6 `kill_switch` parameter published
+- [ ] B7 debug token in `.env.local`, reCAPTCHA key registered, AI Logic row Enforced
+- [ ] B8 `firebase use cloaked-98efd` succeeds
 - [ ] B9 IAM binding applied
 - [ ] Employer policy on open-sourcing this confirmed
 - [ ] Registered on Devpost
+
+**Blocking for code:** B2 only. Everything else can land while I build.

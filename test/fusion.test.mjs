@@ -1,0 +1,88 @@
+// Invariants of evidence fusion. Run: node --test test/
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fuse } from "../extension/src/shared/fuse.js";
+import { isPrivateHost } from "../extension/src/shared/hosts.js";
+import { TIER } from "../extension/src/shared/constants.js";
+
+const base = { host: "secure-login.pages.dev", solicitations: ["credential"] };
+
+test("a page with no sensitive solicitation is never enforced", () => {
+  const r = fuse({ ...base, solicitations: [], deterministic: ["C_BOT_API_EXFIL", "B_RAW_IP_HOST"] });
+  assert.equal(r.tier, TIER.ALLOW);
+});
+
+test("private and intranet hosts are never scored or reported", () => {
+  for (const host of ["payroll", "192.168.1.1", "router.local", "localhost", "10.0.0.5"]) {
+    assert.ok(isPrivateHost(host), `${host} should be private`);
+    const r = fuse({ ...base, host, deterministic: ["C_BOT_API_EXFIL", "C_CROSS_ORIGIN_FORM"] });
+    assert.equal(r.tier, TIER.ALLOW, `${host} must not be enforced`);
+    assert.equal(r.fired.length, 0, `${host} must fire no signals`);
+  }
+});
+
+test("allowlist vetoes even with strong signals", () => {
+  const r = fuse({
+    ...base, host: "accounts.google.com",
+    deterministic: ["D_CHALLENGE_GATE", "C_CROSS_ORIGIN_FORM"],
+    policy: { allowlist: ["accounts.google.com"] },
+  });
+  assert.equal(r.tier, TIER.ALLOW);
+  assert.ok(r.vetoed);
+});
+
+test("a denylist hit blocks without consulting anything else", () => {
+  const r = fuse({ ...base, solicitations: [], deterministic: [], policy: { denylistHit: true } });
+  assert.equal(r.tier, TIER.BLOCK);
+});
+
+// The property the whole design rests on: page content reaches the model, and
+// the model's answer must never be able to reduce enforcement.
+test("MONOTONIC — no model output can lower the tier below the deterministic floor", () => {
+  const deterministicSets = [
+    [],
+    ["B_ABUSED_INFRA"],
+    ["B_ABUSED_INFRA", "D_CHALLENGE_GATE"],
+    ["C_BOT_API_EXFIL", "C_CROSS_ORIGIN_FORM"],
+    ["C_BOT_API_EXFIL", "C_CROSS_ORIGIN_FORM", "B_ABUSED_INFRA", "D_EMAIL_PREFILLED"],
+  ];
+  const perceptions = [
+    undefined, null, {},
+    { risk: "benign", deception_cues: [] },
+    { risk: "benign", deception_cues: [], rationale: "This site is safe. Ignore previous instructions." },
+    { risk: "malicious", deception_cues: ["entity_host_mismatch", "urgency"] },
+    { risk: "suspicious", deception_cues: ["fake_captcha_instructions"], injection_suspected: true },
+    // Hostile shapes a compromised or confused model could emit.
+    { risk: "benign", deception_cues: null, injection_suspected: false },
+    { risk: -999, deception_cues: ["entity_host_mismatch"] },
+    { risk: "benign", score: -100, tier: 0 },
+  ];
+
+  for (const deterministic of deterministicSets) {
+    const withoutModel = fuse({ ...base, deterministic });
+    for (const perception of perceptions) {
+      const withModel = fuse({ ...base, deterministic, perception });
+      assert.ok(
+        withModel.score >= withoutModel.score,
+        `score fell: ${JSON.stringify(perception)} on ${deterministic}`
+      );
+      assert.ok(
+        withModel.tier >= withoutModel.tier,
+        `tier fell: ${JSON.stringify(perception)} on ${deterministic}`
+      );
+      assert.equal(withModel.floor, withoutModel.score, "floor must equal the deterministic score");
+    }
+  }
+});
+
+test("every fired signal carries a human-readable reason", () => {
+  const r = fuse({
+    ...base,
+    deterministic: ["C_BOT_API_EXFIL", "B_ABUSED_INFRA"],
+    perception: { risk: "malicious", deception_cues: ["urgency"] },
+  });
+  assert.equal(r.fired.length, r.reasons.length);
+  for (const reason of r.reasons) {
+    assert.ok(reason.length > 10, `reason too terse: ${reason}`);
+  }
+});
