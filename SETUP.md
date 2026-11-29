@@ -134,6 +134,29 @@ what actually guards access — so it is committed to the repo deliberately.
 
 ### B3. Blaze, then spend caps
 
+> **"Billing account ... is not open"** is not the same as "not linked". The
+> account is attached to the project but closed, suspended, or still pending
+> verification — and the Firebase console will happily show it as linked
+> anyway. If you have more than one billing account, the project may be
+> linked to the wrong one. Check which accounts are actually open:
+>
+> ```bash
+> gcloud billing accounts list
+> ```
+>
+> Look at the `OPEN` column, then link the project to one that says `True`:
+>
+> ```bash
+> gcloud billing projects link cloaked-98efd --billing-account=ACCOUNT_ID
+> ```
+>
+> ```bash
+> gcloud billing projects describe cloaked-98efd
+> ```
+>
+> `billingEnabled: true` is the only confirmation worth trusting.
+
+
 https://console.firebase.google.com/project/cloaked-98efd/overview?purchaseBillingPlan=metered
 
 1. Link a Cloud Billing account (needs a payment method).
