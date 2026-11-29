@@ -16,6 +16,7 @@ import { addDoc, collection, doc, getDoc, getDocs, getFirestore, limit, orderBy,
 import { fetchAndActivate, getRemoteConfig, getValue } from "firebase/remote-config";
 
 import { deviceAvailability } from "../shared/engine.js";
+import { firebaseConfig, isConfigured } from "../shared/firebase-config.js";
 import { CLOUD_MODEL, PERCEPTION_JSON_SCHEMA, crawlerPrompt, parsePerception, perceptionPrompt } from "../shared/schema.js";
 
 // Injected at build time from .env.local; never committed.
@@ -35,6 +36,11 @@ function init() {
   // than leaving the engine dead for the life of the document.
   if (state.fatal) return state;
   state.error = null;
+  if (!isConfigured()) {
+    state.fatal = true;
+    state.error = "This build has no Firebase config - see SETUP.md step B2";
+    return state;
+  }
   try {
     if (DEBUG_TOKEN) self.FIREBASE_APPCHECK_DEBUG_TOKEN = DEBUG_TOKEN;
 

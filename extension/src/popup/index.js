@@ -70,6 +70,40 @@ if (!verdict) {
       $("reasons").append(li);
     }
   }
+
+  // What the on-device model concluded, and in its own words. This is the
+  // "model decided X because Y" the rule list alone does not show.
+  const p = verdict.perception;
+  if (p && (p.risk || p.rationale)) {
+    $("model-wrap").hidden = false;
+    const box = $("model");
+    if (p.risk) {
+      const risk = document.createElement("div");
+      risk.className = `risk ${p.risk}`;
+      const pip = document.createElement("span"); pip.className = "pip";
+      const label = { malicious: "Looks malicious", suspicious: "Looks suspicious", benign: "Looks ordinary" }[p.risk] || p.risk;
+      risk.append(pip, document.createTextNode(label));
+      box.append(risk);
+    }
+    if (p.claimed_entity) {
+      const who = document.createElement("div");
+      who.style.fontSize = "12.5px"; who.style.color = "var(--text-2)";
+      who.textContent = `Claims to be: ${p.claimed_entity}`;
+      box.append(who);
+    }
+    if (p.rationale) {
+      const r = document.createElement("div");
+      r.className = "rationale";
+      r.textContent = `"${p.rationale}"`;
+      box.append(r);
+    }
+    if (Array.isArray(p.deception_cues) && p.deception_cues.length) {
+      const cues = document.createElement("div"); cues.className = "cues";
+      const nice = { urgency:"urgency", authority_claim:"authority", entity_host_mismatch:"brand/host mismatch", fake_browser_chrome:"fake browser frame", fake_captcha_instructions:"fake captcha" };
+      for (const c of p.deception_cues) { const s=document.createElement("span"); s.className="cue"; s.textContent=nice[c]||c; cues.append(s); }
+      box.append(cues);
+    }
+  }
 }
 
 // Where the inference ran. This is the SDK's own report, not a guess.
