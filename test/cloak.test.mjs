@@ -63,3 +63,51 @@ test("only one Sec-Fetch header is enough to look like a browser", () => {
   assert.deepEqual(automationReasons({ ...CHROME, secFetchMode: undefined }), []);
   assert.deepEqual(automationReasons({ ...CHROME, secFetchDest: undefined }), []);
 });
+
+// --- routing -------------------------------------------------------------
+import { route } from "../functions/cloak.js";
+
+const TOKEN = "buildhybridai";
+
+test("a real browser with the token gets the credential form", () => {
+  assert.equal(route("/fixture/buildhybridai/", TOKEN, false), "credential");
+  assert.equal(route("/fixture/buildhybridai", TOKEN, false), "credential");
+});
+
+test("an automated client with the SAME url gets the decoy", () => {
+  // This is the whole demonstration: identical URL, different content.
+  assert.equal(route("/fixture/buildhybridai/", TOKEN, true), "decoy");
+});
+
+test("REGRESSION — the token survives query-string stripping", () => {
+  // The extension removes the query before handing the URL to the cloud
+  // observer. A ?demo= token would be dropped, the crawler would get the gate
+  // page, and the difference would be a missing token rather than cloaking.
+  const asBrowserSeesIt = "/fixture/buildhybridai/";          // ?e=... stripped
+  const asCrawlerSeesIt = "/fixture/buildhybridai/";
+  assert.equal(route(asBrowserSeesIt, TOKEN, false), "credential");
+  assert.equal(route(asCrawlerSeesIt, TOKEN, true), "decoy");
+});
+
+test("no token, or the wrong one, shows the explanatory gate", () => {
+  for (const path of ["/fixture/", "/fixture", "/fixture/wrong/", "/fixture/BUILDHYBRIDAI/"]) {
+    assert.equal(route(path, TOKEN, false), "gate", path);
+    assert.equal(route(path, TOKEN, true), "gate", path);
+  }
+});
+
+test("the form sink is reachable regardless of token or client", () => {
+  assert.equal(route("/fixture/collect", TOKEN, false), "collect");
+  assert.equal(route("/fixture/buildhybridai/collect", TOKEN, true), "collect");
+});
+
+test("the adjudicator's own fetch is treated as automated", () => {
+  // It sends no Sec-Fetch-* headers, so it must be served the decoy — this is
+  // what makes the server-side verification agree with the cloud observer.
+  const adjudicator = {
+    userAgent: "CloakedAdjudicator/0.1 (+https://github.com/dhananjaypai08/cloaked)",
+    accept: "text/html,application/xhtml+xml",
+  };
+  assert.ok(looksAutomated(adjudicator));
+  assert.equal(route("/fixture/buildhybridai/", TOKEN, looksAutomated(adjudicator)), "decoy");
+});

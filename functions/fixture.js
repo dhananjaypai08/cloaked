@@ -15,7 +15,7 @@
 import { onRequest } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 
-import { automationReasons } from "./cloak.js";
+import { automationReasons, route } from "./cloak.js";
 
 const DEMO_TOKEN = process.env.FIXTURE_TOKEN || "buildhybridai";
 
@@ -121,21 +121,13 @@ export const fixture = onRequest(
       return;
     }
 
-    // The token lives in the PATH, not the query string.
-    //
-    // The extension strips the query before handing a URL to the cloud
-    // observer, so a ?demo= token would be dropped and the crawler would be
-    // served the gate page rather than the decoy. "Cloaking" would then fire
-    // because the token was missing, not because the page cloaks — which
-    // would make the demonstration prove nothing.
-    const token = (path.match(/^\/([^/?]+)/) || [])[1] || "";
     const automated = automationReasons({
       userAgent: req.get("user-agent"),
       accept: req.get("accept"),
       secFetchMode: req.get("sec-fetch-mode"),
       secFetchDest: req.get("sec-fetch-dest"),
     });
-    const served = token !== DEMO_TOKEN ? "gate" : automated.length ? "decoy" : "credential";
+    const served = route(req.path, DEMO_TOKEN, automated.length > 0);
 
     // The spike, built in: record exactly what every client sent, so we can see
     // what Gemini's URL context fetcher looks like from the server side.

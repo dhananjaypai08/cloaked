@@ -112,6 +112,15 @@ automatically.
 npm test
 ```
 
+The detectors also run against real page shapes in a real browser, because
+the trigger depends on `getBoundingClientRect` and `getComputedStyle` and a
+DOM shim returns zeros for both — every field would read as hidden and every
+test would pass for the wrong reason:
+
+```bash
+npm run test:dom
+```
+
 Prerequisites, including the Gemini Nano download and Firebase setup, are in
 [SETUP.md](SETUP.md). Deployment is in [DEPLOY.md](DEPLOY.md). The design and
 its trade-offs are in [PLAN.md](PLAN.md).
@@ -128,7 +137,8 @@ extension/src/shared/    detection core, shared by every context
             /offscreen/  Firebase AI Logic — both observers live here
 functions/               adjudicator, broadcast rules, demo fixture
 console/                 hosted threat board and link pre-check
-test/                    35 tests, no deploy needed
+test/                    53 unit tests, no deploy needed
+test/dom/                14 page fixtures, run in a browser
 ```
 
 ## Status

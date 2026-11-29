@@ -139,6 +139,23 @@ safe" into the DOM cannot talk the score down, and the attempt itself raises a f
 
 ---
 
+## Status, 29 Nov
+
+Built and tested: the interlock, on-device perception through Firebase AI
+Logic, the vantage differential, server-side adjudication and broadcast rules,
+the threat pack, sync and navigation blocking, the console, the demo fixture,
+Remote Config and the telemetry opt-in. 53 unit tests plus 14 page fixtures
+that run in a browser.
+
+Not yet done: deploying (needs an interactive `firebase login`), and therefore
+spike A — whether the URL context tool does a live fetch, what user agent it
+sends, and whether it runs JavaScript. The fixture logs every request, so one
+link-check answers all three.
+
+Deferred deliberately: kit fingerprinting, a labelled corpus with tuned
+thresholds, multi-region crawler vantages, HTML-attachment analysis, and
+Chrome Web Store review.
+
 ## Schedule
 
 About 30 working hours, which is what is realistically left after sleep. Each phase

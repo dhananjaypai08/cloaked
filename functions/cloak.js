@@ -29,3 +29,30 @@ export function automationReasons(headers = {}) {
 }
 
 export const looksAutomated = (headers) => automationReasons(headers).length > 0;
+
+/**
+ * Which page should this request be served?
+ *
+ * Pulled out of the Cloud Function so the demo's correctness can be asserted
+ * without a deploy. Getting this wrong does not fail loudly — it just makes
+ * the demonstration prove something other than what it claims.
+ *
+ * @param {string} rawPath  req.path with the /fixture prefix still on it
+ * @param {string} demoToken  the configured token
+ * @param {boolean} automated  from automationReasons()
+ * @returns {"collect"|"gate"|"decoy"|"credential"}
+ */
+export function route(rawPath, demoToken, automated) {
+  const path = String(rawPath || "").replace(/^\/fixture/, "") || "/";
+
+  if (path === "/collect" || path.endsWith("/collect")) return "collect";
+
+  // The token is a PATH segment, not a query parameter: the extension strips
+  // the query before handing a URL to the cloud observer, so a ?demo= token
+  // would be dropped and the crawler would get the gate page rather than the
+  // decoy — making the comparison show a missing token, not cloaking.
+  const token = (path.match(/^\/([^/?]+)/) || [])[1] || "";
+  if (token !== demoToken) return "gate";
+
+  return automated ? "decoy" : "credential";
+}
