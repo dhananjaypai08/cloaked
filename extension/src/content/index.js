@@ -97,12 +97,12 @@ async function analyse(solicitation) {
     clearTimeout(failOpen);
     apply(verdict);
 
-    // The cloud view runs AFTER enforcement, never on its path. It is
-    // requested from here rather than fired off in the service worker because
-    // an open message channel from a content script keeps that worker alive,
-    // and the cloud call takes far longer than its idle timeout.
-    if (verdict.tier >= TIER.INTERLOCK && !verdict.vetoed) {
-      requestSecondVantage({ ...verdict, solicitations: solicitation.kinds });
+    // The deep step runs the on-device model (slow) and the cloud view, keeps
+    // the service worker alive through this open channel, and pushes a richer
+    // verdict back when the model answers. It runs whenever the page asks for
+    // something sensitive, because the model can raise a mild floor to a block.
+    if (verdict.needsDeep) {
+      requestDeep({ url: location.href, host: HOST, digest, signalIds: ids, solicitations: solicitation.kinds });
     }
   } catch (err) {
     // Any error at all: release. A broken analyser must never block a page.
@@ -117,16 +117,14 @@ async function analyse(solicitation) {
   }
 }
 
-/** Best effort, and slow: nothing downstream of here is on the enforcement path. */
-async function requestSecondVantage(localVerdict) {
+/** Runs the on-device model and the cloud view. Slow; verdicts also arrive via
+ *  VERDICT_UPDATE as each stage finishes, so this keeps the worker alive. */
+async function requestDeep(payload) {
   try {
-    const res = await chrome.runtime.sendMessage({
-      type: "SECOND_VANTAGE",
-      payload: { url: location.href, host: HOST, verdict: localVerdict },
-    });
+    const res = await chrome.runtime.sendMessage({ type: "SECOND_VANTAGE", payload });
     if (res?.ok && res.verdict) apply(res.verdict);
   } catch (err) {
-    console.debug("[cloaked] second vantage unavailable:", err?.message);
+    console.debug("[cloaked] deep analysis unavailable:", err?.message);
   }
 }
 

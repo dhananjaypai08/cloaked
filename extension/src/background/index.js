@@ -142,46 +142,17 @@ async function analyse(payload, sender) {
   if (policy.killSwitch) {
     return { ...floorVerdict, tier: Math.min(floorVerdict.tier, TIER.CAUTION), host, killSwitch: true };
   }
-  if (floorVerdict.vetoed) return { ...floorVerdict, host };
 
-  // Ask the model. Per the design, Nano always renders the verdict when the
-  // page asks for something sensitive: the deterministic signals go in as
-  // evidence rather than running as a parallel heuristic path.
-  let perception = null;
-  let inferenceSource = null;
-  let inputMode = null;
-  let latencyMs = null;
-
-  if (payload.solicitations.length) {
-    const screenshot = sender?.tab?.id ? await captureTab(sender.tab.id) : null;
-    const res = await askOffscreen(
-      "PERCEIVE",
-      { digest: payload.digest, screenshot },
-      PERCEPTION_TIMEOUT_MS
-    );
-    if (res?.ok) {
-      perception = res.perception;
-      inferenceSource = res.inferenceSource;
-      inputMode = res.inputMode;
-      latencyMs = res.latencyMs;
-    } else if (res?.error) {
-      console.debug("[cloaked] perception unavailable:", res.error);
-    }
-  }
-
-  const verdict = fuse({
-    host, solicitations: payload.solicitations,
-    deterministic: payload.signalIds, perception, policy: fusionPolicy,
-  });
-
+  // Return the deterministic floor straight away, so the fields lock now. The
+  // on-device model takes several seconds to answer (Gemini Nano is 4-11s),
+  // far longer than the interlock can wait, so it runs in the deep step and
+  // raises the verdict when it is ready. This keeps the fields locked on the
+  // floor in the meantime rather than failing open before the model speaks.
   return {
-    ...verdict,
+    ...floorVerdict,
     host,
-    perception,
-    inferenceSource,
-    inputMode,
-    latencyMs,
     packVersion: policy.packVersion,
+    needsDeep: payload.solicitations.length > 0 && !floorVerdict.vetoed,
   };
 }
 
@@ -349,101 +320,80 @@ chrome.webNavigation.onBeforeNavigate.addListener(async (details) => {
  * keeps the service worker alive for the duration and what lets the caller
  * re-engage the interlock if the tier went up.
  */
-async function secondVantage({ url, host, verdict }, sender) {
+async function secondVantage({ url, host, digest, signalIds = [], solicitations = [] }, sender) {
   const tabId = sender?.tab?.id;
   const policy = await getPolicy();
+  const fusionPolicy = policyForFusion(policy, host);
 
-  // Every path out of here records what happened, so the popup can say why a
-  // page was or was not reported instead of leaving an empty board unexplained.
   const note = (ok, why) =>
     chrome.storage.session.set({ "report.last": { ok, host, at: Date.now(), why } }).catch(() => {});
 
-  if (policy.killSwitch) { await note(false, "the kill switch is on"); return { ok: false, error: "kill switch" }; }
-  if (policy.userTrusted.includes(host)) { await note(false, "you marked this site as trusted"); return { ok: false, error: "trusted" }; }
-  if (isPrivateHost(host)) { await note(false, "private address, never reported"); return { ok: false, error: "private" }; }
+  // 1. The on-device model. Gemini Nano answers in 4-11 seconds, far slower
+  //    than the interlock can wait, so it runs here with a real budget and the
+  //    verdict is pushed to the page when it is ready.
+  let perception = null, inferenceSource = null, inputMode = null, latencyMs = null;
+  if (solicitations.length) {
+    const screenshot = tabId != null ? await captureTab(tabId) : null;
+    const res = await askOffscreen("PERCEIVE", { digest, screenshot }, 20000).catch((e) => ({ ok: false, error: e?.message }));
+    if (res?.ok) { perception = res.perception; inferenceSource = res.inferenceSource; inputMode = res.inputMode; latencyMs = res.latencyMs; }
+    else console.debug("[cloaked] perception unavailable:", res?.error);
+  }
 
-  // REPORT FIRST. The server never trusts the browser's cloud view, so there
-  // is no reason to make the report wait for it, and waiting cost up to 25
-  // seconds before anything reached the server.
-  if (!policy.telemetryEnabled) {
-    await note(false, "reporting is off");
-  } else if (!reportedHosts.has(host)) {
+  const build = (extra = [], vantage = null) => ({
+    ...fuse({ host, solicitations, deterministic: [...signalIds, ...extra], perception, policy: fusionPolicy }),
+    host, perception, inferenceSource, inputMode, latencyMs, vantage, packVersion: policy.packVersion,
+  });
+
+  // 2. Fuse floor + model, and push it so the page re-locks or blocks now that
+  //    the model has spoken.
+  let verdict = build();
+  const push = async (v) => {
+    if (tabId == null) return;
+    await rememberVerdict(tabId, { ...v, url, at: Date.now() });
+    updateBadge(tabId, v.tier);
+    chrome.tabs.sendMessage(tabId, { type: "VERDICT_UPDATE", host, verdict: v }).catch(() => {});
+  };
+  await push(verdict);
+
+  // 3. Report just the address, independent of the cloud view below.
+  if (!policy.telemetryEnabled) await note(false, "reporting is off");
+  else if (policy.userTrusted.includes(host)) await note(false, "you marked this site as trusted");
+  else if (isPrivateHost(host)) await note(false, "private address, never reported");
+  else if (!reportedHosts.has(host)) {
     reportedHosts.set(host, Date.now());
     setTimeout(() => reportedHosts.delete(host), 10 * 60 * 1000);
     const report = await askOffscreen("REPORT_SIGHTING", {
       sighting: {
-        host,
-        // The PATH is sent, the query string and fragment are not. The server
-        // has to fetch the page it is checking, and the query is where a
-        // targeted link carries the victim's email address.
-        path: safePath(url),
-        path_hash: await hashPath(url),
-        signals: (verdict.fired || []).map((f) => f.id),
-        local_score: verdict.score,
-        tier: verdict.tier,
-        device_view: verdict.perception || null,
-        claimed_entity: verdict.perception?.claimed_entity || null,
-        official_domains: [],
-        inference_source: verdict.inferenceSource || null,
-        pack_version: policy.packVersion,
+        host, path: safePath(url), path_hash: await hashPath(url),
+        signals: (verdict.fired || []).map((f) => f.id), local_score: verdict.score, tier: verdict.tier,
+        device_view: perception || null, claimed_entity: perception?.claimed_entity || null,
+        official_domains: [], inference_source: inferenceSource || null, pack_version: policy.packVersion,
         vantage: { country: null, device_class: "desktop", arrival_type: "unknown" },
       },
     }, 15000).catch((e) => ({ ok: false, error: e?.message }));
     await note(Boolean(report?.ok), report?.ok ? "sent to the server for checking" : (report?.error || "no response"));
-  } else {
-    await note(true, "already sent in the last 10 minutes");
-  }
+  } else await note(true, "already sent in the last 10 minutes");
 
-  // Then the browser's own cloud view, for the comparison shown on this page.
-  const cached = vantageRuns.get(host);
-  if (cached) return cached;
-
+  // 4. The cloud vantage comparison. Slow, off the enforcement path.
   let probeUrl = url;
   try { const u = new URL(url); u.search = ""; u.hash = ""; probeUrl = u.toString(); } catch { /* keep */ }
-
   const [cloud, brand] = await Promise.all([
     askOffscreen("CRAWLER_VIEW", { url: probeUrl }, 25000).catch((e) => ({ ok: false, error: e?.message })),
-    verdict?.perception?.claimed_entity
-      ? askOffscreen("BRAND_DOMAINS", { entity: verdict.perception.claimed_entity }, 20000).catch(() => ({ ok: false, domains: [] }))
+    perception?.claimed_entity
+      ? askOffscreen("BRAND_DOMAINS", { entity: perception.claimed_entity }, 20000).catch(() => ({ ok: false, domains: [] }))
       : Promise.resolve({ ok: true, domains: [] }),
   ]);
-
   const comparison = compareVantages({
-    host,
-    deviceView: verdict?.perception,
+    host, deviceView: perception,
     cloudView: cloud?.ok ? cloud.perception : null,
-    retrieved: cloud?.retrieved,
-    officialDomains: brand?.domains || [],
+    retrieved: cloud?.retrieved, officialDomains: brand?.domains || [],
   });
-
-  let updated = null;
   if (comparison.signals.length) {
-    const fusionPolicy = policyForFusion(policy, host);
-    updated = {
-      ...fuse({
-        host,
-        solicitations: verdict.solicitations?.length ? verdict.solicitations : ["credential"],
-        deterministic: [...(verdict.fired || []).map((f) => f.id), ...comparison.signals],
-        perception: verdict.perception,
-        policy: fusionPolicy,
-      }),
-      host,
-      perception: verdict.perception,
-      inferenceSource: verdict.inferenceSource,
-      inputMode: verdict.inputMode,
-      latencyMs: verdict.latencyMs,
-      vantage: comparison,
-    };
-    if (tabId != null) {
-      await rememberVerdict(tabId, { ...updated, url, at: Date.now() });
-      updateBadge(tabId, updated.tier);
-    }
+    verdict = build(comparison.signals, comparison);
+    await push(verdict);
   }
 
-  const result = { ok: true, verdict: updated, comparison };
-  vantageRuns.set(host, result);
-  setTimeout(() => vantageRuns.delete(host), 10 * 60 * 1000);
-  return result;
+  return { ok: true, verdict, comparison };
 }
 
 /**
