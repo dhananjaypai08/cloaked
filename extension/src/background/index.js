@@ -7,12 +7,17 @@ import { TIER } from "../shared/constants.js";
 import { fuse } from "../shared/fuse.js";
 import { isPrivateHost } from "../shared/hosts.js";
 import { getPolicy, policyForFusion, trustHost } from "../shared/policy.js";
+import { compareVantages } from "../shared/vantage.js";
 
 const OFFSCREEN_PATH = "offscreen.html";
 const PERCEPTION_TIMEOUT_MS = 2600; // inside the content script's 3 s fail-open
 
 // Per-tab verdicts, for the popup. Session-scoped; lost on suspend, which is fine.
 const verdicts = new Map();
+
+// One second-vantage run per host per session. The cloud call is the expensive
+// part and the answer does not change between tabs.
+const vantageRuns = new Map();
 
 // ---------------------------------------------------------------- offscreen
 
@@ -147,10 +152,22 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   switch (msg?.type) {
     case "ANALYSE":
       analyse(msg.payload, sender)
-        .then((verdict) => {
+        .then(async (verdict) => {
           if (sender?.tab?.id != null) {
             verdicts.set(sender.tab.id, { ...verdict, url: msg.payload.url, at: Date.now() });
             updateBadge(sender.tab.id, verdict.tier);
+
+            // Enforcement already happened locally. The cloud view runs after,
+            // off the enforcement path, and can only raise the tier.
+            if (verdict.tier >= TIER.INTERLOCK && !verdict.vetoed) {
+              const policy = await getPolicy();
+              if (!policy.killSwitch) {
+                runSecondVantage({
+                  tabId: sender.tab.id, url: msg.payload.url,
+                  host: verdict.host, verdict, policy,
+                });
+              }
+            }
           }
           sendResponse(verdict);
         })
@@ -200,3 +217,109 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
     chrome.tabs.create({ url: chrome.runtime.getURL("onboarding.html") });
   }
 });
+
+
+// ------------------------------------------------------------ second vantage
+
+/**
+ * Ask the cloud what a scanner is served at the same URL, and whether the brand
+ * the page claims actually owns this domain. Runs AFTER the local verdict and
+ * never blocks it: enforcement already happened on-device.
+ */
+async function runSecondVantage({ tabId, url, host, verdict, policy }) {
+  if (vantageRuns.has(host)) return;
+  vantageRuns.set(host, true);
+
+  try {
+    // Strip the query string before it leaves the device. It carries the
+    // victim's address in targeted kits, and the path alone is enough for the
+    // crawler to be served the same content.
+    let probeUrl = url;
+    try {
+      const u = new URL(url);
+      u.search = "";
+      u.hash = "";
+      probeUrl = u.toString();
+    } catch { /* keep as-is */ }
+
+    const [cloud, brand] = await Promise.all([
+      askOffscreen("CRAWLER_VIEW", { url: probeUrl }, 25000),
+      verdict.perception?.claimed_entity
+        ? askOffscreen("BRAND_DOMAINS", { entity: verdict.perception.claimed_entity }, 20000)
+        : Promise.resolve({ ok: true, domains: [] }),
+    ]);
+
+    const comparison = compareVantages({
+      host,
+      deviceView: verdict.perception,
+      cloudView: cloud?.ok ? cloud.perception : null,
+      retrieved: cloud?.retrieved,
+      officialDomains: brand?.domains || [],
+    });
+
+    let updated = verdict;
+    if (comparison.signals.length) {
+      const fusionPolicy = policyForFusion(policy, host);
+      updated = {
+        ...fuse({
+          host,
+          solicitations: verdict.fired?.length ? ["credential"] : [],
+          deterministic: [...(verdict.fired || []).map((f) => f.id), ...comparison.signals],
+          perception: verdict.perception,
+          policy: fusionPolicy,
+        }),
+        host,
+        perception: verdict.perception,
+        inferenceSource: verdict.inferenceSource,
+        latencyMs: verdict.latencyMs,
+        vantage: comparison,
+      };
+
+      verdicts.set(tabId, { ...updated, url, at: Date.now() });
+      updateBadge(tabId, updated.tier);
+      chrome.tabs.sendMessage(tabId, { type: "VERDICT_UPDATE", host, verdict: updated }).catch(() => {});
+    }
+
+    if (policy.telemetryEnabled) {
+      await askOffscreen("REPORT_SIGHTING", {
+        sighting: {
+          host,
+          path_hash: await hashPath(url),
+          signals: (verdict.fired || []).map((f) => f.id),
+          local_score: verdict.score,
+          tier: updated.tier,
+          device_view: verdict.perception || null,
+          cloud_view: cloud?.ok ? cloud.perception : null,
+          cloud_retrieval: cloud?.retrieved || null,
+          claimed_entity: verdict.perception?.claimed_entity || null,
+          official_domains: brand?.domains || [],
+          vantage_signals: comparison.signals,
+          inference_source: verdict.inferenceSource || null,
+          pack_version: policy.packVersion,
+          vantage: {
+            country: null,
+            device_class: "desktop",
+            arrival_type: "unknown",
+          },
+        },
+      }, 15000);
+    }
+  } catch (err) {
+    console.debug("[cloaked] second vantage failed:", err?.message);
+  } finally {
+    // Allow a retry later in the session, but not immediately.
+    setTimeout(() => vantageRuns.delete(host), 10 * 60 * 1000);
+  }
+}
+
+/** SHA-256 of the path only. The query string and fragment are dropped first. */
+async function hashPath(url) {
+  try {
+    const u = new URL(url);
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(u.pathname));
+    return Array.from(new Uint8Array(buf)).slice(0, 16)
+      .map((b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return null;
+  }
+}

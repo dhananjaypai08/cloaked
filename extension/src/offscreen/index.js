@@ -11,16 +11,21 @@
 import { initializeApp } from "firebase/app";
 import { CustomProvider, initializeAppCheck } from "firebase/app-check";
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from "firebase/ai";
+import { getAuth, signInAnonymously } from "firebase/auth/web-extension";
+import { addDoc, collection, getFirestore, serverTimestamp } from "firebase/firestore";
 
 import { firebaseConfig, isConfigured } from "../shared/firebase-config.js";
-import { PERCEPTION_JSON_SCHEMA, parsePerception, perceptionPrompt } from "../shared/schema.js";
+import { PERCEPTION_JSON_SCHEMA, crawlerPrompt, parsePerception, perceptionPrompt } from "../shared/schema.js";
 
 // Injected at build time from .env.local; never committed.
 const DEBUG_TOKEN = typeof __APPCHECK_DEBUG_TOKEN__ === "string" ? __APPCHECK_DEBUG_TOKEN__ : "";
 
 const MAX_IMAGE_EDGE = 768; // keeps the screenshot well inside the 9,216-token budget
 
-let state = { ready: false, error: null, model: null, deviceReady: false };
+let state = {
+  ready: false, error: null, model: null, crawlerModel: null, brandModel: null,
+  deviceReady: false, db: null, auth: null,
+};
 
 function init() {
   if (state.ready || state.error) return state;
@@ -42,6 +47,12 @@ function init() {
       isTokenAutoRefreshEnabled: true,
     });
 
+    // firebase/auth/web-extension is the MV3 entry point. Anonymous sign-in
+    // works directly in an extension; only the popup and redirect flows need
+    // the offscreen-iframe workaround, and we use neither.
+    state.auth = getAuth(app);
+    state.db = getFirestore(app);
+
     const ai = getAI(app, { backend: new GoogleAIBackend() });
 
     state.model = getGenerativeModel(ai, {
@@ -61,6 +72,37 @@ function init() {
           responseSchema: PERCEPTION_JSON_SCHEMA,
           temperature: 0,
         },
+      },
+    });
+
+    // The SECOND OBSERVER. Same SDK, same schema, opposite vantage: this one is
+    // pinned to the cloud and looks at the URL from outside, the way a scanner
+    // would. The gap between what it is served and what Nano saw on the device
+    // is the cloaking signal.
+    //
+    // urlContext alone reads an internal index cache first, which would quietly
+    // make the "crawler view" stale rather than live. Firebase documents that
+    // pairing it with Search grounding forces a real fetch every time, so both
+    // tools are enabled on purpose.
+    //
+    // No responseSchema here: combining the URL context tool with a response
+    // schema is not documented as supported, and parsePerception is defensive
+    // enough to handle a text answer.
+    state.crawlerModel = getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: {
+        model: "gemini-3.8-flash",
+        tools: [{ urlContext: {} }, { googleSearch: {} }],
+        generationConfig: { temperature: 0 },
+      },
+    });
+
+    state.brandModel = getGenerativeModel(ai, {
+      mode: InferenceMode.ONLY_IN_CLOUD,
+      inCloudParams: {
+        model: "gemini-3.8-flash",
+        tools: [{ googleSearch: {} }],
+        generationConfig: { temperature: 0 },
       },
     });
 
@@ -126,6 +168,85 @@ async function perceive({ digest, screenshot }) {
 }
 
 /**
+ * Which domains does this brand actually use? Grounded in Search, because a
+ * model's memory of a brand's domains is exactly the kind of thing that goes
+ * stale and gets a legitimate site blocked.
+ */
+async function brandDomains({ entity }) {
+  const s = init();
+  if (!s.ready || !entity) return { ok: false, domains: [] };
+  try {
+    const result = await s.brandModel.generateContent(
+      `What are the official web domains of the organisation "${entity}"?\n\n` +
+      `Answer with a JSON array of bare hostnames, most canonical first, at most 6. ` +
+      `Example: ["example.com","example.co.uk"]. ` +
+      `If you cannot establish this with confidence, answer exactly [].`
+    );
+    const text = result.response.text() || "";
+    const m = text.match(/\[[\s\S]*?\]/);
+    if (!m) return { ok: true, domains: [] };
+    const parsed = JSON.parse(m[0]);
+    const domains = (Array.isArray(parsed) ? parsed : [])
+      .filter((d) => typeof d === "string")
+      .map((d) => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, ""))
+      .filter((d) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
+      .slice(0, 6);
+    return { ok: true, domains };
+  } catch (err) {
+    return { ok: false, domains: [], error: err?.message || String(err) };
+  }
+}
+
+/** A minimised sighting. Never page content, a screenshot, or the query string. */
+async function reportSighting({ sighting }) {
+  const s = init();
+  if (!s.ready) return { ok: false, error: s.error };
+  try {
+    if (!s.auth.currentUser) await signInAnonymously(s.auth);
+    await addDoc(collection(s.db, "sightings"), { ...sighting, at: serverTimestamp() });
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+/**
+ * Ask the cloud what an automated client is served at this URL.
+ * Returns the same schema the on-device observer fills.
+ */
+async function crawlerView({ url }) {
+  const s = init();
+  if (!s.ready) return { ok: false, error: s.error || "engine not ready" };
+
+  const started = performance.now();
+  try {
+    const result = await s.crawlerModel.generateContent(crawlerPrompt(url));
+    const response = result.response;
+    const perception = parsePerception(response.text());
+
+    // What the tool actually managed to retrieve. A failed or blocked fetch is
+    // INCONCLUSIVE, never evidence that the page is benign.
+    const meta = response.candidates?.[0]?.urlContextMetadata
+      || response.candidates?.[0]?.url_context_metadata
+      || null;
+    const retrieved = (meta?.urlMetadata || meta?.url_metadata || []).map((m) => ({
+      url: m.retrievedUrl || m.retrieved_url || null,
+      status: m.urlRetrievalStatus || m.url_retrieval_status || null,
+    }));
+
+    return {
+      ok: true,
+      perception,
+      retrieved,
+      inferenceSource: response.inferenceSource || "IN_CLOUD",
+      latencyMs: Math.round(performance.now() - started),
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err), latencyMs: Math.round(performance.now() - started) };
+  }
+}
+
+/**
  * Starts the Gemini Nano download. Must be called from a real user gesture
  * while the model is absent, which is why the onboarding PAGE drives this and
  * not the offscreen document — an offscreen document can never be focused, so
@@ -161,6 +282,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   switch (msg.type) {
     case "PERCEIVE":
       perceive(msg.payload).then(sendResponse);
+      return true;
+    case "CRAWLER_VIEW":
+      crawlerView(msg.payload).then(sendResponse);
+      return true;
+    case "BRAND_DOMAINS":
+      brandDomains(msg.payload).then(sendResponse);
+      return true;
+    case "REPORT_SIGHTING":
+      reportSighting(msg.payload).then(sendResponse);
       return true;
     case "INIT_DEVICE_MODEL":
       initializeDeviceModel((progress) => {
